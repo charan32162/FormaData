@@ -211,6 +211,19 @@ tempCodeRunnerFile.py
 # Ruff stuff:
 .ruff_cache/
 
+# Node / Vite
+node_modules/
+frontend/dist/
+frontend/.env.local
+*.tsbuildinfo
+
+# Local environment and uploaded data
+.env
+.env.*
+!.env.example
+*.csv
+!demo/*.csv
+
 # PyPI configuration file
 .pypirc
 

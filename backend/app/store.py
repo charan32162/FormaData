@@ -1,0 +1,77 @@
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
+from threading import RLock
+from uuid import uuid4
+
+import pandas as pd
+
+from app.config import get_settings
+
+MAX_ACTIVE_DATASETS = 10
+MAX_PROCESSED_SESSIONS = 10
+
+
+@dataclass
+class DatasetSession:
+    frame: pd.DataFrame
+    filename: str
+    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+@dataclass
+class ProcessedSession:
+    cleaned: pd.DataFrame
+    issues: list[dict[str, int | str]]
+    report: dict[str, int | str]
+    created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class SessionStore:
+    """Short-lived in-memory workspace; uploaded rows are never persisted to disk."""
+
+    def __init__(self) -> None:
+        self.datasets: dict[str, DatasetSession] = {}
+        self.processed: dict[str, ProcessedSession] = {}
+        self.lock = RLock()
+
+    def _expire(self) -> None:
+        cutoff = datetime.now(timezone.utc) - timedelta(minutes=get_settings().session_ttl_minutes)
+        expired = [key for key, value in self.datasets.items() if value.created_at < cutoff]
+        for key in expired:
+            self.datasets.pop(key, None)
+        expired_processed = [key for key, value in self.processed.items() if value.created_at < cutoff]
+        for key in expired_processed:
+            self.processed.pop(key, None)
+
+    def add_dataset(self, frame: pd.DataFrame, filename: str) -> str:
+        with self.lock:
+            self._expire()
+            if len(self.datasets) >= MAX_ACTIVE_DATASETS:
+                oldest = min(self.datasets, key=lambda key: self.datasets[key].created_at)
+                self.datasets.pop(oldest, None)
+            session_id = str(uuid4())
+            self.datasets[session_id] = DatasetSession(frame=frame, filename=filename)
+            return session_id
+
+    def get_dataset(self, session_id: str) -> DatasetSession | None:
+        with self.lock:
+            self._expire()
+            return self.datasets.get(session_id)
+
+    def add_processed(self, result: ProcessedSession) -> str:
+        with self.lock:
+            self._expire()
+            if len(self.processed) >= MAX_PROCESSED_SESSIONS:
+                oldest = min(self.processed, key=lambda key: self.processed[key].created_at)
+                self.processed.pop(oldest, None)
+            process_id = str(uuid4())
+            self.processed[process_id] = result
+            return process_id
+
+    def get_processed(self, process_id: str) -> ProcessedSession | None:
+        with self.lock:
+            self._expire()
+            return self.processed.get(process_id)
+
+
+store = SessionStore()
