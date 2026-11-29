@@ -1,4 +1,3 @@
-import json
 from types import SimpleNamespace
 
 import httpx
@@ -10,7 +9,12 @@ from app.config import Settings
 from app.main import app
 from app.schemas import ApprovedMapping, MappingColumn, MappingSuggestion
 from app.services.csv_service import CsvInputError, parse_csv, safe_export_value, sanitize_filename
-from app.services.mapping import OpenAICompatibleMappingProvider, mask_sample, validate_recommendations
+from app.services.mapping import (
+    MappingProviderInvalidResponse,
+    OpenAICompatibleMappingProvider,
+    mask_sample,
+    validate_recommendations,
+)
 from app.services.transform import parse_date, parse_price, parse_stock, process_frame
 
 client = TestClient(app)
@@ -242,7 +246,7 @@ def test_provider_rejects_malformed_json(monkeypatch):
         )
 
     monkeypatch.setattr("app.services.mapping.httpx.post", fake_post)
-    with pytest.raises(json.JSONDecodeError):
+    with pytest.raises(MappingProviderInvalidResponse):
         OpenAICompatibleMappingProvider().suggest([MappingColumn(name="Item", inferred_type="text")])
 
 

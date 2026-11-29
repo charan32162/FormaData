@@ -66,6 +66,14 @@ class MappingProvider(Protocol):
     def suggest(self, columns: list[MappingColumn]) -> list[MappingSuggestion]: ...
 
 
+class MappingProviderUnavailable(RuntimeError):
+    pass
+
+
+class MappingProviderInvalidResponse(RuntimeError):
+    pass
+
+
 class MockMappingProvider:
     name = "mock"
 
@@ -131,26 +139,37 @@ class OpenAICompatibleMappingProvider:
             f"{_json_for_prompt(metadata)}\n"
             "<<<END_UNTRUSTED_SOURCE_METADATA>>>"
         )
-        response = httpx.post(
-            f"{settings.ai_base_url.rstrip('/')}/chat/completions",
-            headers={"Authorization": f"Bearer {settings.ai_api_key}"},
-            json={
-                "model": settings.ai_model,
-                "messages": [
-                    {"role": "system", "content": "Return only valid JSON. Never request or transform dataset rows."},
-                    {"role": "user", "content": prompt},
-                ],
-                "response_format": {"type": "json_object"},
-            },
-            timeout=30,
-        )
-        response.raise_for_status()
-        raw = response.json()["choices"][0]["message"]["content"]
-        decoded = json.loads(raw)
+        try:
+            response = httpx.post(
+                f"{settings.ai_base_url.rstrip('/')}/chat/completions",
+                headers={"Authorization": f"Bearer {settings.ai_api_key}"},
+                json={
+                    "model": settings.ai_model,
+                    "messages": [
+                        {"role": "system", "content": "Return only valid JSON. Never request or transform dataset rows."},
+                        {"role": "user", "content": prompt},
+                    ],
+                    "response_format": {"type": "json_object"},
+                },
+                timeout=30,
+            )
+            response.raise_for_status()
+        except (httpx.TimeoutException, httpx.TransportError, httpx.HTTPStatusError) as exc:
+            raise MappingProviderUnavailable(type(exc).__name__) from exc
+        try:
+            raw = response.json()["choices"][0]["message"]["content"]
+            decoded = json.loads(raw)
+        except (json.JSONDecodeError, KeyError, IndexError, TypeError) as exc:
+            raise MappingProviderInvalidResponse(type(exc).__name__) from exc
+        if not isinstance(decoded, dict):
+            raise MappingProviderInvalidResponse("Expected an object.")
         items = decoded.get("mappings")
         if not isinstance(items, list):
-            raise ValueError("AI response must contain a mappings array.")
-        return [MappingSuggestion.model_validate(item) for item in items]
+            raise MappingProviderInvalidResponse("Expected a mappings array.")
+        try:
+            return [MappingSuggestion.model_validate(item) for item in items]
+        except (ValueError, TypeError) as exc:
+            raise MappingProviderInvalidResponse(type(exc).__name__) from exc
 
 
 def get_provider() -> MappingProvider:

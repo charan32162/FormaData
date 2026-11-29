@@ -27,11 +27,11 @@ class MappingColumn(BaseModel):
 
 
 class MappingSuggestion(BaseModel):
-    source_column: str | None = None
-    target_field: str
+    source_column: str | None = Field(default=None, max_length=255)
+    target_field: str = Field(max_length=100)
     confidence: float = Field(ge=0, le=1)
-    explanation: str
-    suggested_transformation: str | None = None
+    explanation: str = Field(max_length=1000)
+    suggested_transformation: str | None = Field(default=None, max_length=2000)
     status: Literal["suggested", "unmapped"] | None = None
 
     @model_validator(mode="after")
@@ -45,7 +45,7 @@ class MappingSuggestion(BaseModel):
 
 
 class MappingRecommendations(BaseModel):
-    mappings: list[MappingSuggestion]
+    mappings: list[MappingSuggestion] = Field(max_length=100)
     provider: str
     note: str
 

@@ -12,7 +12,13 @@ from fastapi.responses import StreamingResponse
 from app.config import get_settings
 from app.schemas import DatasetProfile, MappingColumn, MappingRecommendations, ProcessRequest, ProcessResponse
 from app.services.csv_service import CsvInputError, build_profile, parse_csv, sanitize_filename
-from app.services.mapping import TARGET_FIELDS, get_provider, validate_recommendations
+from app.services.mapping import (
+    TARGET_FIELDS,
+    MappingProviderInvalidResponse,
+    MappingProviderUnavailable,
+    get_provider,
+    validate_recommendations,
+)
 from app.services.transform import export_frame, process_frame
 from app.store import store
 
@@ -81,6 +87,12 @@ def suggest_mappings(payload: dict[str, str]) -> MappingRecommendations:
         ]
         suggestions = provider.suggest(safe_columns)
         validated = validate_recommendations(suggestions, set(dataset.frame.columns))
+    except MappingProviderInvalidResponse as exc:
+        logger.warning("Mapping provider response invalid (%s)", type(exc).__name__)
+        raise HTTPException(status_code=502, detail="The mapping provider returned an invalid response. Try again.") from exc
+    except MappingProviderUnavailable as exc:
+        logger.warning("Mapping provider unavailable (%s)", type(exc).__name__)
+        raise HTTPException(status_code=502, detail="Mapping suggestions are unavailable right now. You can still map fields manually.") from exc
     except (ValueError, KeyError, TypeError) as exc:
         logger.warning("Mapping response rejected (%s)", type(exc).__name__)
         raise HTTPException(status_code=502, detail="The mapping provider returned an invalid response. Try again.") from exc
