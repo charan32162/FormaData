@@ -93,6 +93,8 @@ def parse_csv(contents: bytes, filename: str, max_rows: int, max_columns: int) -
         raise CsvInputError("We couldn't parse this CSV. Check the delimiter, header row, and quoting.") from exc
     if frame.empty and len(frame.columns) == 0:
         raise CsvInputError("The CSV must include a header row and at least one data row.")
+    if frame.empty:
+        raise CsvInputError("The CSV header is present, but there are no data rows to process.")
     if len(frame.columns) > max_columns:
         raise CsvInputError(f"This CSV has {len(frame.columns)} columns; the limit is {max_columns}.")
     if len(frame) > max_rows:

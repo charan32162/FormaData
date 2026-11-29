@@ -1,5 +1,6 @@
 import re
 from datetime import date
+from math import isfinite
 
 import pandas as pd
 
@@ -21,7 +22,7 @@ def parse_price(value: object) -> float | None:
         amount = float(normalized)
     except ValueError:
         return None
-    return amount if amount >= 0 else None
+    return amount if isfinite(amount) and amount >= 0 else None
 
 
 def parse_stock(value: object) -> int | None:
@@ -34,7 +35,7 @@ def parse_stock(value: object) -> int | None:
         number = float(normalized)
     except ValueError:
         return None
-    return int(number) if number >= 0 and number.is_integer() else None
+    return int(number) if isfinite(number) and number >= 0 and number.is_integer() else None
 
 
 def parse_date(value: object) -> str | None:
