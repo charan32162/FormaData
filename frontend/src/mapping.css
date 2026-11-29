@@ -1,0 +1,26 @@
+.mapping-source {
+  min-width: 0;
+}
+
+.mapping-explanation {
+  display: block;
+  margin-top: 4px;
+  color: #89989c;
+  font-size: 7px;
+  line-height: 1.35;
+}
+
+.retry-button {
+  border: 1px solid #e8c4ba;
+  border-radius: 4px;
+  background: #fffaf8;
+  color: #9c5548;
+  padding: 5px 8px;
+  font-size: 9px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.retry-button:disabled {
+  opacity: 0.6;
+}

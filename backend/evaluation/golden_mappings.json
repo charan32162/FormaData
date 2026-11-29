@@ -1,0 +1,94 @@
+[
+  {
+    "name": "common product inventory labels",
+    "columns": [
+      {"name": "Product Name", "inferred_type": "text"},
+      {"name": "Unit Price", "inferred_type": "number"},
+      {"name": "Quantity", "inferred_type": "number"},
+      {"name": "Date", "inferred_type": "date"}
+    ],
+    "expected": {
+      "product_name": "Product Name",
+      "price": "Unit Price",
+      "stock": "Quantity",
+      "date": "Date"
+    }
+  },
+  {
+    "name": "vendor export labels",
+    "columns": [
+      {"name": "SKU Description", "inferred_type": "text"},
+      {"name": "MRP", "inferred_type": "number"},
+      {"name": "Available Qty", "inferred_type": "number"},
+      {"name": "Created On", "inferred_type": "date"}
+    ],
+    "expected": {
+      "product_name": "SKU Description",
+      "price": "MRP",
+      "stock": "Available Qty",
+      "date": "Created On"
+    }
+  },
+  {
+    "name": "retail export labels",
+    "columns": [
+      {"name": "Item", "inferred_type": "text"},
+      {"name": "Selling Price", "inferred_type": "number"},
+      {"name": "Inventory", "inferred_type": "number"},
+      {"name": "Updated At", "inferred_type": "date"}
+    ],
+    "expected": {
+      "product_name": "Item",
+      "price": "Selling Price",
+      "stock": "Inventory",
+      "date": "Updated At"
+    }
+  },
+  {
+    "name": "alternate inventory labels",
+    "columns": [
+      {"name": "Product Title", "inferred_type": "text"},
+      {"name": "Rate", "inferred_type": "number"},
+      {"name": "Stock", "inferred_type": "number"},
+      {"name": "Invoice Date", "inferred_type": "date"}
+    ],
+    "expected": {
+      "product_name": "Product Title",
+      "price": "Rate",
+      "stock": "Stock",
+      "date": "Invoice Date"
+    }
+  },
+  {
+    "name": "unrelated metadata remains unmapped",
+    "columns": [
+      {"name": "Vendor Notes", "inferred_type": "text"},
+      {"name": "Region Code", "inferred_type": "text"}
+    ],
+    "expected": {
+      "product_name": null,
+      "price": null,
+      "stock": null,
+      "date": null
+    }
+  },
+  {
+    "name": "ambiguous names use a one-to-one mapping",
+    "columns": [
+      {"name": "Product", "inferred_type": "text"},
+      {"name": "Product Name", "inferred_type": "text"},
+      {"name": "Price", "inferred_type": "number"},
+      {"name": "Cost", "inferred_type": "number"},
+      {"name": "Qty", "inferred_type": "number"},
+      {"name": "Stock", "inferred_type": "number"},
+      {"name": "Date", "inferred_type": "date"},
+      {"name": "Updated Date", "inferred_type": "date"}
+    ],
+    "expected": {
+      "product_name": "Product Name",
+      "price": "Price",
+      "stock": "Stock",
+      "date": "Updated Date"
+    }
+  }
+]
