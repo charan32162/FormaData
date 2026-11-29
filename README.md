@@ -30,12 +30,12 @@ The AI provider gets column names, inferred types, and at most three short, mask
 
 ## Windows development setup
 
-Use two PowerShell terminals from the repository root.
+Use Python 3.11 or newer, Node.js 20 or newer, and two PowerShell terminals from the repository root.
 
 **Terminal 1 — backend**
 
 ```powershell
-cd backend
+Set-Location backend
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
@@ -48,8 +48,8 @@ If PowerShell blocks activation, run `Set-ExecutionPolicy -Scope Process -Execut
 **Terminal 2 — frontend**
 
 ```powershell
-cd frontend
-npm install
+Set-Location frontend
+npm ci
 Copy-Item .env.example .env.local
 npm run dev
 ```
@@ -58,7 +58,7 @@ Open the Vite URL printed in the terminal (normally `http://localhost:5173`). Ke
 
 ### Optional AI provider
 
-The app defaults to local, deterministic mock suggestions. To enable the optional OpenAI-compatible provider, set `AI_PROVIDER=openai`, `AI_API_KEY`, and optionally `AI_BASE_URL` / `AI_MODEL` in `backend/.env`, then restart the backend. Do not commit `.env` files. If the provider is unavailable, manual mapping remains available.
+The app defaults to local, deterministic mock suggestions. To enable the optional OpenAI-compatible provider, set `AI_PROVIDER=openai`, `AI_API_KEY`, and optionally `AI_BASE_URL` / `AI_MODEL` in `backend/.env`, then restart the backend. Requests send column names, inferred types, and a few masked samples to the configured remote API. Do not enable this for sensitive files unless remote data processing is acceptable. Do not commit `.env` files. If the provider is unavailable or returns invalid data, manual mapping remains available and suggestions can be retried.
 
 ### Limits and assumptions
 
@@ -67,8 +67,21 @@ The app defaults to local, deterministic mock suggestions. To enable the optiona
 - Only the Product Inventory schema is available; unmapped output fields remain empty. A product name source is required to process.
 - Dates are normalized as ISO `YYYY-MM-DD`; locale-ambiguous date strings cannot always be interpreted correctly and should be checked in the preview/report.
 - The quality score is the percentage of non-missing values across the four target fields; it is not a guarantee of business correctness.
-- CSV formula protection prefixes strings beginning with spreadsheet formula markers. Test exports in your target spreadsheet software before operational use.
+- CSV formula protection prefixes strings beginning with spreadsheet formula markers after whitespace/control characters. Test exports in your target spreadsheet software before operational use.
+- Sample masking is heuristic, not anonymization: it can miss PII and can also mask innocent phone-/ID-shaped values. Column names and unmasked examples still leave the application when a remote provider is enabled.
+- The mock provider uses column-name heuristics. The golden evaluation is small and offline, and does not measure a real model's quality.
+- This unauthenticated service has no user isolation, per-IP rate limiting, production request timeout policy, or deployment hardening. Do not expose it directly to the public internet.
 - There is no deployment configured. The backend can be hosted as a FastAPI ASGI service and the built frontend as static assets; deployment credentials and production infrastructure are intentionally not part of this MVP.
+
+### Not built in this MVP
+
+- Database persistence, processing history, or durable sessions.
+- Authentication, authorization, organizations, or multi-user isolation.
+- Custom schemas, arbitrary transformation scripts, or AI-generated executable code.
+- Large-file streaming, background jobs, distributed processing, or cloud object storage.
+- Real-provider quality claims, provider-specific model guarantees, or automated provider retries.
+- Production deployment, monitoring/alerting, backups, or enterprise security controls.
+- Interview-preparation packet, hosted demo, or product screenshots.
 
 ## Verification
 
@@ -78,6 +91,7 @@ From the repository root:
 python -m pip install -r backend/requirements.txt
 $env:PYTHONPATH = (Resolve-Path .\backend).Path
 python -m pytest backend/tests -q
+python backend/scripts/evaluate_mappings.py
 Push-Location frontend
 npm ci
 npm run build
@@ -98,6 +112,7 @@ The script reports field accuracy, exact-case accuracy, mapping precision, and m
 
 ## Project notes
 
+- [Architecture decisions](docs/DECISIONS.md) — recorded trade-offs and operating boundaries.
 - [Development progress](DEVELOPMENT_PROGRESS.md) — implemented scope, phase status, known limitations, and next steps.
 - [Changelog](CHANGELOG.md) — user-facing changes.
 
