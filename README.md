@@ -86,6 +86,16 @@ Pop-Location
 
 The backend tests cover upload/profile behavior (including duplicate headers and a larger in-limit CSV), valid and invalid AI responses, provider failure, mapping constraints, deterministic transformations, invalid rows, exports, and formula safety. The frontend build runs TypeScript checks before producing Vite assets.
 
+### Offline mapping evaluation
+
+The golden set checks expected field mappings for common vendor labels, an unrelated/unmapped export, and ambiguous duplicate candidates. It runs only the local mock adapter: it makes no network requests and sends no data to an LLM.
+
+```powershell
+python backend/scripts/evaluate_mappings.py
+```
+
+The script reports field accuracy, exact-case accuracy, mapping precision, and mapping recall; it exits nonzero if field accuracy falls below 90%. The optional real provider is not part of this offline score and requires explicitly configured credentials.
+
 ## Project notes
 
 - [Development progress](DEVELOPMENT_PROGRESS.md) — implemented scope, phase status, known limitations, and next steps.
