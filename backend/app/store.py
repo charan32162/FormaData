@@ -6,6 +6,7 @@ from uuid import uuid4
 import pandas as pd
 
 from app.config import get_settings
+from app.schemas import QuarantineEntry
 
 MAX_ACTIVE_DATASETS = 10
 MAX_PROCESSED_SESSIONS = 10
@@ -22,7 +23,8 @@ class DatasetSession:
 class ProcessedSession:
     cleaned: pd.DataFrame
     issues: list[dict[str, int | str]]
-    report: dict[str, int | str]
+    quarantine: list[QuarantineEntry]
+    report: dict[str, int | float | str]
     created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
 
 

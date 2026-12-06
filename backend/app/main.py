@@ -3,14 +3,17 @@ import io
 import json
 import logging
 import re
+from decimal import Decimal
+from pathlib import Path
 
 import pandas as pd
 from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 
 from app.config import get_settings
-from app.schemas import DatasetProfile, MappingColumn, MappingRecommendations, ProcessRequest, ProcessResponse
+from app.schemas import DatasetProfile, MappingColumn, MappingRecommendations, MappingRequest, ProcessRequest, ProcessResponse
 from app.services.csv_service import CsvInputError, build_profile, parse_csv, sanitize_filename
 from app.services.mapping import (
     TARGET_FIELDS,
@@ -26,6 +29,19 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("formadata")
 
 settings = get_settings()
+DEMO_CSV = Path(__file__).resolve().parents[2] / "demo" / "product_inventory_messy.csv"
+
+
+def _preview_value(value: object) -> object:
+    if pd.isna(value):
+        return None
+    if isinstance(value, Decimal):
+        return float(value)
+    if hasattr(value, "item"):
+        return value.item()
+    return value
+
+
 app = FastAPI(title=settings.app_name, version="0.1.0")
 app.add_middleware(
     CORSMiddleware,
@@ -34,6 +50,12 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request_handler(_request, exc: RequestValidationError) -> JSONResponse:
+    logger.warning("Request validation failed (%s issue(s))", len(exc.errors()))
+    return JSONResponse(status_code=422, content={"detail": "Request data is invalid."})
 
 
 @app.get("/api/health")
@@ -48,6 +70,15 @@ def schema() -> dict[str, object]:
         "name": "Product Inventory",
         "fields": [{"name": name, "label": label} for name, label in TARGET_FIELDS.items()],
     }
+
+
+@app.get("/api/examples/supplier.csv")
+def example_supplier_csv() -> FileResponse:
+    return FileResponse(
+        DEMO_CSV,
+        media_type="text/csv",
+        filename="formadata-sample-supplier.csv",
+    )
 
 
 @app.post("/api/uploads", response_model=DatasetProfile)
@@ -69,8 +100,8 @@ async def upload_csv(file: UploadFile = File(...)) -> DatasetProfile:
 
 
 @app.post("/api/mappings/suggest", response_model=MappingRecommendations)
-def suggest_mappings(payload: dict[str, str]) -> MappingRecommendations:
-    upload_id = payload.get("upload_id", "")
+def suggest_mappings(payload: MappingRequest) -> MappingRecommendations:
+    upload_id = payload.upload_id
     dataset = store.get_dataset(upload_id)
     if dataset is None:
         raise HTTPException(status_code=404, detail="Upload session expired. Upload the CSV again.")
@@ -112,7 +143,7 @@ def process_dataset(request: ProcessRequest) -> ProcessResponse:
     if dataset is None:
         raise HTTPException(status_code=404, detail="Upload session expired. Upload the CSV again.")
     if not any(
-        mapping.approved and mapping.target_field == "product_name" and mapping.source_column
+        mapping.approved and mapping.target_field == "name" and mapping.source_column
         for mapping in request.mappings
     ):
         raise HTTPException(status_code=422, detail="Map a source column to Product name before processing.")
@@ -131,21 +162,25 @@ def process_dataset(request: ProcessRequest) -> ProcessResponse:
     cleaned_preview = []
     for row in result.cleaned.head(8).to_dict(orient="records"):
         cleaned_preview.append(
-            {
-                str(key): None if pd.isna(value) else value.item() if hasattr(value, "item") else value
-                for key, value in row.items()
-            }
+            {str(key): _preview_value(value) for key, value in row.items()}
         )
     return ProcessResponse(
         process_id=process_id,
         schema_name="Product Inventory",
         total_rows=int(result.report["total_rows"]),
+        processed_rows=int(result.report["processed_rows"]),
+        exported_rows=int(result.report["exported_rows"]),
         valid_rows=int(result.report["valid_rows"]),
         invalid_rows=int(result.report["invalid_rows"]),
         quality_score=int(result.report["quality_score"]),
         missing_values=int(result.report["missing_values"]),
         issue_count=len(result.issues),
+        quarantine_count=len(result.quarantine),
+        accepted_rows=int(result.report["accepted_rows"]),
+        quarantined_rows=int(result.report["quarantined_rows"]),
+        mapping_coverage=float(result.report["mapping_coverage"]),
         issues=result.issues[:200],
+        quarantine=result.quarantine[:200],
         original_preview=original_preview,
         cleaned_preview=cleaned_preview,
         columns=list(result.cleaned.columns),
@@ -173,7 +208,11 @@ def export_validation(process_id: str) -> StreamingResponse:
     if result is None:
         raise HTTPException(status_code=404, detail="Report session expired. Process the CSV again.")
     body = json.dumps(
-        {"summary": result.report, "issues": result.issues},
+        {
+            "summary": result.report,
+            "issues": result.issues,
+            "quarantine": [item.model_dump() for item in result.quarantine],
+        },
         ensure_ascii=False,
         indent=2,
     )
@@ -181,4 +220,48 @@ def export_validation(process_id: str) -> StreamingResponse:
         iter([body]),
         media_type="application/json",
         headers={"Content-Disposition": 'attachment; filename="formadata-validation-report.json"'},
+    )
+
+
+@app.get("/api/exports/{process_id}/quarantine.json")
+def export_quarantine(process_id: str) -> StreamingResponse:
+    result = store.get_processed(process_id)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Quarantine session expired. Process the CSV again.")
+    body = json.dumps(
+        [item.model_dump() for item in result.quarantine],
+        ensure_ascii=False,
+        indent=2,
+    )
+    return StreamingResponse(
+        iter([body]),
+        media_type="application/json",
+        headers={"Content-Disposition": 'attachment; filename="formadata-quarantine.json"'},
+    )
+
+
+@app.get("/api/exports/{process_id}/quarantine.csv")
+def export_quarantine_csv(process_id: str) -> StreamingResponse:
+    result = store.get_processed(process_id)
+    if result is None:
+        raise HTTPException(status_code=404, detail="Quarantine session expired. Process the CSV again.")
+    output = io.StringIO()
+    quarantine_frame = pd.DataFrame(
+        [entry.model_dump() for entry in result.quarantine],
+        columns=(
+            "row_number",
+            "source_column",
+            "raw_value",
+            "target_field",
+            "reason_code",
+            "explanation",
+            "processing_stage",
+            "severity",
+        ),
+    )
+    export_frame(quarantine_frame).to_csv(output, index=False, quoting=csv.QUOTE_MINIMAL)
+    return StreamingResponse(
+        iter([output.getvalue()]),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="formadata-quarantine.csv"'},
     )

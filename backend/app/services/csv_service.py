@@ -99,14 +99,13 @@ def parse_csv(contents: bytes, filename: str, max_rows: int, max_columns: int) -
         raise CsvInputError(f"This CSV has {len(frame.columns)} columns; the limit is {max_columns}.")
     if len(frame) > max_rows:
         raise CsvInputError(f"This CSV has more than {max_rows:,} rows; the limit is {max_rows:,}.")
-    frame = frame.apply(lambda column: column.str.strip())
-    frame = frame.replace(r"^\s*$", pd.NA, regex=True)
     upload_id = store.add_dataset(frame, filename)
     return build_profile(upload_id, frame, filename)
 
 
 def _infer_type(series: pd.Series) -> str:
-    values = series.dropna().astype(str)
+    values = series.dropna().astype(str).str.strip()
+    values = values[values.ne("")]
     if values.empty:
         return "empty"
     numeric = pd.to_numeric(values.str.replace(r"[,$€£₹\s]", "", regex=True), errors="coerce")
@@ -129,8 +128,12 @@ def build_profile(upload_id: str, frame: pd.DataFrame, filename: str) -> Dataset
         ColumnProfile(
             name=str(name),
             inferred_type=_infer_type(frame[name]),
-            missing_count=int(frame[name].isna().sum()),
-            sample_values=[str(value)[:120] for value in frame[name].dropna().head(3).tolist()],
+            missing_count=int(frame[name].isna().sum() + frame[name].astype(str).str.strip().eq("").sum()),
+            sample_values=[
+                str(value).strip()[:120]
+                for value in frame[name].dropna().astype(str)
+                if str(value).strip()
+            ][:3],
         )
         for name in frame.columns
     ]
