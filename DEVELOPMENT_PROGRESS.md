@@ -2,8 +2,8 @@
 
 ## Current snapshot
 
-- **Current phase:** MVP hardening complete.
-- **Status:** Verified after all five hardening tasks: 42 backend tests pass, frontend TypeScript/Vite production build succeeds, and the offline mock evaluation scores 24/24 field matches.
+- **Current phase:** Final engineering and deployment-readiness review; changes remain local and uncommitted.
+- **Status:** The complete backend suite passes (74 tests) and the frontend TypeScript/Vite production build passes; the offline mock evaluation reports 30/30 mapping fields, 6/6 exact dataset mappings, and 30/30 representative transformed fields. A live local HTTP workflow completed through exports. Real-provider evaluation, deployment, and browser-driven E2E have not been performed.
 - **Repository starting state:** Greenfield aside from the initial README and Python-oriented `.gitignore`.
 - **Persistence:** Deferred. Uploads and processed results are held in bounded, short-lived process memory; no raw dataset is written to disk.
 
@@ -18,14 +18,14 @@
 | 4 — Target schema | Complete | Predefined Product Inventory schema returned by API and shown in mapping review. |
 | 5 — AI mapping | Complete | Mock provider works by default; optional OpenAI-compatible adapter receives escaped metadata and masked samples; output shape, confidence, source columns, status, and uniqueness are validated; failures allow manual mapping and retry. |
 | 6 — Human mapping review | Complete | Review/edit/unmap per field; unique source selection; product name mapping required before approval. |
-| 7 — Deterministic cleaning | Complete | Text trimming, missing normalization, currency/number parsing, integer stock parsing, and ISO date normalization. |
-| 8 — Validation | Complete | Deterministic row issues for required product name, price, stock, and mapped date; invalid rows remain visible. |
-| 9 — Preview/report | Complete | Original/cleaned preview, total/valid/invalid/missing counts, quality score, and row-level report. |
-| 10 — Export | Complete | All-row cleaned CSV and validation JSON; spreadsheet formula markers are escaped. |
+| 7 — Deterministic cleaning | Complete | Decimal-based US/EU numeric parsing, explicit ambiguity rejection, currency signs/grouping, and ISO date normalization. |
+| 8 — Validation | Complete | Structured quarantine preserves original row, source column, value, target, reason, explanation, stage, and severity. |
+| 9 — Preview/report | Complete | Original/cleaned preview, quality/mapping coverage, accepted/quarantined counts, issues, and reviewable quarantine values. |
+| 10 — Export | Complete | All-row cleaned CSV, validation JSON, and full quarantine CSV/JSON; spreadsheet formula markers are escaped. |
 | 11 — Persistence | Deferred | Intentionally skipped until core workflow stability and storage requirements are established. |
-| 12 — Quality/hardening | Complete for MVP | 42 backend tests pass; TypeScript check and Vite production build succeed. Security limitations remain documented. |
+| 12 — Quality/hardening | Complete for current scope | Final backend suite passes, including 100,000-row transformation, locale parsing, provider repair/fallback, typo-candidate review, quarantine recovery, row accounting, and safe quarantine CSV. TypeScript check and Vite production build succeed. Security limitations remain documented. |
 | 13 — Deployment | Deferred | No cloud account, credentials, or target environment were provided; README documents a reasonable hosting shape and local setup. |
-| 14 — Portfolio preparation | Partial | README and architecture are in place. Screenshots, hosted demo, interview packet, and 25 interview Q&As remain future work. |
+| 14 — Portfolio preparation | Complete for requested scope | README, architecture, demo, security, and decision documents include a demo workflow, Mermaid diagrams, deployment gaps, and concise interview notes. Screenshots and hosted demo remain out of scope. |
 
 ## Acceptance criteria
 
@@ -33,17 +33,20 @@
 - [x] CSV upload and Python profiling use conservative bounds.
 - [x] Suggestions are reviewed by a person before deterministic transformations run.
 - [x] AI receives column names/types and a small set of masked samples; no complete rows or uploaded files are sent.
+- [x] Invalid values are preserved in structured quarantine CSV/JSON and separate from cleaned target values.
 - [x] Cleaning, validation, preview, quality metrics, and all-row exports are connected end to end.
+- [x] Six CSV fixtures independently specify expected mappings and representative transformed rows; offline evaluation calculates actual metrics and flags a typo candidate for human review.
 - [x] Export behavior clearly includes invalid rows and protects formula-like text.
 - [x] Environment templates, tests, demo CSV, README, changelog, and CI are included.
 - [x] Record baseline and per-task backend test counts; frontend production build passes at baseline and after each task.
-- [ ] Production deployment, screenshots, processing history, and interview-preparation materials.
+- [ ] Production deployment, screenshots, and durable processing history.
 
 ## Risks and known limitations
 
 - In-memory sessions are local-process state and do not work across multiple workers or survive a restart.
 - The optional provider is OpenAI chat-completions compatible; no provider credentials are included or required for mock mode.
-- Date parsing can be ambiguous across regional formats; validate dates before using them operationally.
+- Numeric separators with a single three-digit fractional/group segment are deliberately treated as ambiguous; review and normalize these values in quarantine.
+- Common ambiguous slash/dot/hyphen dates are rejected and quarantined; other date strings should still be validated before operational use.
 - The quality score is a simple completeness indicator, not an assurance of semantic correctness.
 - Current issue previews cap the inline list; the JSON report includes the full validation issue list.
 - This MVP is unauthenticated and is not represented as production- or enterprise-secure.
@@ -59,14 +62,27 @@
 | Task 3 — provider failures/mock coverage | 42 passed | Passed |
 | Task 4 — offline golden evaluation | 42 passed | Passed |
 | Task 5 — documentation/decisions | 42 passed | Passed |
+| Final polish baseline | 65 passed | Passed |
+| Final polish verification | 71 passed | Passed |
+| Final evaluation regression verification | 74 passed | Passed |
 
-The task 4 mock evaluation covers 6 synthetic golden cases: 24/24 field mappings and 6/6 exact cases; precision and recall are both 100% on this small fixture. No real LLM evaluation was run.
+The earlier task 4 evaluation was metadata-only. The current runner uses six distinct synthetic supplier CSV fixtures, compares 30 mapping fields and six representative cleaned rows, and calculates metrics from actual predictions. The current mock run reports 30/30 field mappings, 6/6 exact mappings, and 30/30 representative transformed fields. The misspelled `Stok Count` header now yields a low-confidence `needs_review` candidate; no automatic validation was relaxed. The separate ambiguous price value remains quarantined, with one human-review flag, one quarantined value, and zero evaluation failures. This synthetic mock result is not a claim about a real model. Real-provider evaluation was not performed in this pass.
+
+The reproducible single-run benchmark reported:
+
+| Rows | Profile | Clean + validate | CSV export |
+|---:|---:|---:|---:|
+| 1,000 | 0.109 s | 0.016 s | 0.020 s |
+| 10,000 | 0.859 s | 0.112 s | 0.075 s |
+| 100,000 | 8.203 s | 0.823 s | 0.628 s |
+
+These are machine-specific observations, not CI thresholds. Peak process memory was not measured.
 
 ## Next steps
 
-1. Run the exact backend tests and frontend production build in `README.md`; fix any failures.
-2. Try the included messy inventory sample in the browser and verify both download outputs.
+1. Review the local changes and run the Windows commands in `README.md`.
+2. Try the mapping and quarantine workflow in the browser with a non-sensitive supplier file.
 3. If persistence is needed, add a database-backed metadata/session design without retaining raw files indefinitely.
 4. Choose a deployment target before introducing deployment configuration.
 
-Architecture trade-offs and operating boundaries are recorded in [docs/DECISIONS.md](docs/DECISIONS.md).
+Architecture trade-offs and operating boundaries are recorded in [docs/decisions.md](docs/decisions.md). Additional guides: [architecture](docs/architecture.md), [demo](docs/demo-guide.md), and [security](docs/security.md).
