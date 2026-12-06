@@ -1,0 +1,17 @@
+{
+  "name": "supplier_05",
+  "mapping": {
+    "name": "Description",
+    "sku": "Part Number",
+    "price": "Price USD",
+    "stock": "Quantity On Hand",
+    "date": "Order Date"
+  },
+  "representative_row": {
+    "name": "Steel Bottle",
+    "sku": "SB-40",
+    "price": "1234.50",
+    "stock": 18,
+    "date": "2024-05-21"
+  }
+}

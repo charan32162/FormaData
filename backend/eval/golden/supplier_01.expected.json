@@ -1,0 +1,17 @@
+{
+  "name": "supplier_01",
+  "mapping": {
+    "name": "Product Name",
+    "sku": "Vendor SKU",
+    "price": "Unit Price",
+    "stock": "Quantity",
+    "date": "Invoice Date"
+  },
+  "representative_row": {
+    "name": "Blue Mug",
+    "sku": "VM-1001",
+    "price": "1200.50",
+    "stock": 12,
+    "date": "2024-01-15"
+  }
+}

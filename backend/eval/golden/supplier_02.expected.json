@@ -1,0 +1,17 @@
+{
+  "name": "supplier_02",
+  "mapping": {
+    "name": "Item Description",
+    "sku": "Part Number",
+    "price": "Cost EUR",
+    "stock": "Qty Available",
+    "date": "Created At"
+  },
+  "representative_row": {
+    "name": "Café Press",
+    "sku": "CP-88",
+    "price": "1234.50",
+    "stock": 10,
+    "date": "2024-02-03"
+  }
+}
