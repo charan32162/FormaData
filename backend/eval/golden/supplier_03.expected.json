@@ -1,0 +1,17 @@
+{
+  "name": "supplier_03",
+  "mapping": {
+    "name": "ITEM",
+    "sku": "Barcode",
+    "price": "Selling Price",
+    "stock": "Stock On Hand",
+    "date": "Record Date"
+  },
+  "representative_row": {
+    "name": "Notebook",
+    "sku": "009988776655",
+    "price": "4.99",
+    "stock": 8,
+    "date": "2024-03-14"
+  }
+}

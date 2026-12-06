@@ -1,0 +1,17 @@
+{
+  "name": "supplier_04",
+  "mapping": {
+    "name": "Product Title",
+    "sku": "SKU Code",
+    "price": "MRP",
+    "stock": "Inventory Count",
+    "date": "Last Updated"
+  },
+  "representative_row": {
+    "name": "Ceiling Fan",
+    "sku": "CF-500",
+    "price": "1250.50",
+    "stock": 6,
+    "date": "2024-04-10"
+  }
+}

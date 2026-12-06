@@ -223,6 +223,7 @@ frontend/.env.local
 !.env.example
 *.csv
 !demo/*.csv
+!backend/eval/golden/*.csv
 
 # PyPI configuration file
 .pypirc

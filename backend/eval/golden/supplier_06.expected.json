@@ -1,0 +1,17 @@
+{
+  "name": "supplier_06",
+  "mapping": {
+    "name": "Product",
+    "sku": "Item No.",
+    "price": "Unit Cost",
+    "stock": "Stok Count",
+    "date": "Date Added"
+  },
+  "representative_row": {
+    "name": "Garden Shears",
+    "sku": "GS-77",
+    "price": "24.50",
+    "stock": 7,
+    "date": "2024-06-02"
+  }
+}
