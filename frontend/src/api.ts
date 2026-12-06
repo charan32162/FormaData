@@ -2,6 +2,10 @@ import type { DatasetProfile, Mapping, ProcessResult } from "./types";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
+export function exampleCsvUrl(): string {
+  return `${API_URL}/api/examples/supplier.csv`;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
@@ -10,8 +14,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new Error("Can't reach FormaData's API. Check that the backend is running.");
   }
   if (!response.ok) {
-    const body = await response.json().catch(() => null) as { detail?: string } | null;
-    throw new Error(body?.detail || `Request failed (${response.status}). Please try again.`);
+    const body = await response.json().catch(() => null) as { detail?: unknown } | null;
+    const detail = typeof body?.detail === "string" ? body.detail : null;
+    throw new Error(detail || `Request failed (${response.status}). Please try again.`);
   }
   return response.json() as Promise<T>;
 }
@@ -45,6 +50,9 @@ export async function processCsv(uploadId: string, mappings: Mapping[]): Promise
   });
 }
 
-export function exportUrl(processId: string, kind: "cleaned.csv" | "validation.json"): string {
+export function exportUrl(
+  processId: string,
+  kind: "cleaned.csv" | "validation.json" | "quarantine.json" | "quarantine.csv",
+): string {
   return `${API_URL}/api/exports/${processId}/${kind}`;
 }
