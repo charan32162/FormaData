@@ -112,7 +112,7 @@ def test_long_unicode_text_value_survives_deterministic_cleaning():
     value = f"  {'x' * 10_000} 🌱 "
     result = process_frame(
         pd.DataFrame([{"Product": value}]),
-        [ApprovedMapping(target_field="name", source_column="Product")],
+        [ApprovedMapping(approved=True, target_field="name", source_column="Product")],
     )
     assert result.cleaned.iloc[0]["name"] == f"{'x' * 10_000} 🌱"
 
@@ -153,8 +153,8 @@ def test_invalid_rows_are_retained_in_cleaned_export_and_report():
         json={
             "upload_id": upload["upload_id"],
             "mappings": [
-                {"target_field": "name", "source_column": "Product"},
-                {"target_field": "price", "source_column": "Price"},
+                {"target_field": "name", "source_column": "Product", "approved": True},
+                {"target_field": "price", "source_column": "Price", "approved": True},
             ],
         },
     )
@@ -184,8 +184,8 @@ def test_quarantine_csv_preserves_original_value_without_formula_execution():
         json={
             "upload_id": upload["upload_id"],
             "mappings": [
-                {"target_field": "name", "source_column": "Product"},
-                {"target_field": "price", "source_column": "Price"},
+                {"target_field": "name", "source_column": "Product", "approved": True},
+                {"target_field": "price", "source_column": "Price", "approved": True},
             ],
         },
     )
@@ -204,7 +204,7 @@ def test_empty_quarantine_csv_has_a_header():
     ).json()
     processed = client.post(
         "/api/process",
-        json={"upload_id": upload["upload_id"], "mappings": [{"target_field": "name", "source_column": "Product"}]},
+        json={"upload_id": upload["upload_id"], "mappings": [{"target_field": "name", "source_column": "Product", "approved": True}]},
     )
     quarantine = client.get(
         f"/api/exports/{processed.json()['process_id']}/quarantine.csv"
@@ -223,7 +223,7 @@ def test_cleaning_keeps_original_row_count_for_missing_and_extra_mapping():
     frame = pd.DataFrame([{"Product": " Chair "}, {"Product": "Table"}])
     result = process_frame(
         frame,
-        [ApprovedMapping(target_field="name", source_column="Product")],
+        [ApprovedMapping(approved=True, target_field="name", source_column="Product")],
     )
     assert len(result.cleaned) == len(frame)
     assert result.cleaned["name"].tolist() == ["Chair", "Table"]
@@ -234,7 +234,7 @@ def test_duplicate_product_rows_are_not_silently_removed():
     frame = pd.DataFrame([{"Product": "Chair"}, {"Product": "Chair"}])
     result = process_frame(
         frame,
-        [ApprovedMapping(target_field="name", source_column="Product")],
+        [ApprovedMapping(approved=True, target_field="name", source_column="Product")],
     )
     assert len(result.cleaned) == 2
     assert result.report["total_rows"] == result.report["exported_rows"] == 2
@@ -251,8 +251,8 @@ def test_process_100000_rows_within_configured_limit():
     result = process_frame(
         frame,
         [
-            ApprovedMapping(target_field="name", source_column="Product"),
-            ApprovedMapping(target_field="price", source_column="Price"),
+            ApprovedMapping(approved=True, target_field="name", source_column="Product"),
+            ApprovedMapping(approved=True, target_field="price", source_column="Price"),
         ],
     )
     assert len(result.cleaned) == 100_000

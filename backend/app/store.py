@@ -6,7 +6,7 @@ from uuid import uuid4
 import pandas as pd
 
 from app.config import get_settings
-from app.schemas import QuarantineEntry
+from app.schemas import DatasetProfile, QuarantineEntry
 
 MAX_ACTIVE_DATASETS = 10
 MAX_PROCESSED_SESSIONS = 10
@@ -15,7 +15,7 @@ MAX_PROCESSED_SESSIONS = 10
 @dataclass
 class DatasetSession:
     frame: pd.DataFrame
-    filename: str
+    profile: DatasetProfile
     created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
 
 
@@ -24,12 +24,12 @@ class ProcessedSession:
     cleaned: pd.DataFrame
     issues: list[dict[str, int | str]]
     quarantine: list[QuarantineEntry]
-    report: dict[str, int | float | str]
+    report: dict[str, int | float | str | list[str]]
     created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 class SessionStore:
-    """Short-lived in-memory workspace; uploaded rows are never persisted to disk."""
+    """Short-lived in-memory workspace; parsed frames and profiles share one lifetime."""
 
     def __init__(self) -> None:
         self.datasets: dict[str, DatasetSession] = {}
@@ -45,15 +45,13 @@ class SessionStore:
         for key in expired_processed:
             self.processed.pop(key, None)
 
-    def add_dataset(self, frame: pd.DataFrame, filename: str) -> str:
+    def add_dataset(self, frame: pd.DataFrame, profile: DatasetProfile) -> None:
         with self.lock:
             self._expire()
             if len(self.datasets) >= MAX_ACTIVE_DATASETS:
                 oldest = min(self.datasets, key=lambda key: self.datasets[key].created_at)
                 self.datasets.pop(oldest, None)
-            session_id = str(uuid4())
-            self.datasets[session_id] = DatasetSession(frame=frame, filename=filename)
-            return session_id
+            self.datasets[profile.upload_id] = DatasetSession(frame=frame, profile=profile)
 
     def get_dataset(self, session_id: str) -> DatasetSession | None:
         with self.lock:

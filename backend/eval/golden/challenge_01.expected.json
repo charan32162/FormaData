@@ -1,0 +1,39 @@
+{
+  "name": "challenge_01",
+  "mapping": {
+    "name": "Name",
+    "sku": "Product Code",
+    "price": null,
+    "stock": "Stock",
+    "date": null
+  },
+  "rows": [
+    {
+      "name": "Desk",
+      "sku": "A10",
+      "price": null,
+      "stock": "9007199254740993",
+      "date": null,
+      "currency": null
+    },
+    {
+      "name": "Lamp",
+      "sku": "A11",
+      "price": null,
+      "stock": null,
+      "date": null,
+      "currency": null
+    }
+  ],
+  "needs_review": [
+    "price"
+  ],
+  "quarantine": [
+    [
+      2,
+      "stock",
+      "INVALID_NUMERIC"
+    ]
+  ],
+  "currency_warnings": []
+}

@@ -1,6 +1,28 @@
 # Development progress
 
-## Current snapshot
+## Phase A · implementation and verification
+
+- Started from clean main at 4bfa0f9 on feature/formadata-v2-phase-a. Audit baseline was 74 tests passing, a successful frontend build and six synthetic mock fixtures with first-row checks.
+- Established an offline TestClient benchmark to time upload, suggestion, processing and download. Keep the original service-level benchmark alongside it.
+
+- Pre-fix regression run against original application code: 25 failed and 12 passed. Captured three baseline runs at each size in docs/benchmarks. The original 74 tests passed in the audit.
+- Implementing exact stock/price handling, explicit currency evidence, deterministic dates and reviewed mappings. No changes to deployment or persistence.
+
+- After the core fixes, 111 tests passed. Switched the frontend to explicit review, revision checks and strings for exact values. The first production build succeeded. Added Playwright for repeatable browser checks.
+- Extended all six baseline expectation files to cover both rows. Added three separate challenge fixtures with conflicts, large integers and malformed input.
+
+- Added the optional explicit currency companion to price. Identical amounts with different currency evidence now have separate cache entries. Added regression cases for malformed time zones, unsupported currency evidence and values beyond the type sample.
+- Local Edge browser checks passed for review, subsequent edits, delayed responses, mobile precision, all four downloads and ambiguous price selection. An initial test selector also matched the text “invalid date” when searching for “Valid”. It now requires the exact status label.
+
+- Pre-review verification on Windows: 120 backend tests passed with one Starlette TestClient deprecation warning. A deliberate second-row label mismatch was caught. The nine-file mock evaluation matched 45 decisions and 120 transformed cells. The three review flags include one unmapped source decision. Ten cells were quarantined.
+- Clean npm install, forced TypeScript checks, production build and seven browser tests passed. One earlier run timed out while creating an Edge page. The full unchanged suite passed on rerun in 25.5 seconds. All four downloads were read back. Playwright and Node type declarations are development-only dependencies.
+- Three runs per size and path were measured before and after. At 100k rows the final TestClient median fell from 16.3274 s to 1.6960 s. Standalone CSV serialization fell from 0.6363 s to 0.5622 s. See [all timings and caveats](docs/benchmarks.md).
+- Final review covered inconsistent delimiters, duplicate and competing headers, rate labels, price companion recovery, exact CSV quoting and missing golden predictions. Added tests for manual recovery, result expiration and cache overflow. The workflow now runs the backend suite, offline evaluation, TypeScript checks, production build and browser tests on pushes and pull requests.
+- The final local suite includes 131 backend cases and eight browser cases. No external model requests, persistent storage, user accounts or hosted deployment. Phase B remains pending approval.
+
+## Historical MVP snapshot
+
+The remaining entries record the earlier MVP review. The Phase A log above and current API guide supersede old counts, privacy wording and project status.
 
 - **Current phase:** Final engineering and deployment-readiness review; changes remain local and uncommitted.
 - **Status:** The complete backend suite passes (74 tests) and the frontend TypeScript/Vite production build passes; the offline mock evaluation reports 30/30 mapping fields, 6/6 exact dataset mappings, and 30/30 representative transformed fields. A live local HTTP workflow completed through exports. Real-provider evaluation, deployment, and browser-driven E2E have not been performed.

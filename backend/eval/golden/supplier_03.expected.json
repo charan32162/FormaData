@@ -7,11 +7,27 @@
     "stock": "Stock On Hand",
     "date": "Record Date"
   },
-  "representative_row": {
-    "name": "Notebook",
-    "sku": "009988776655",
-    "price": "4.99",
-    "stock": 8,
-    "date": "2024-03-14"
-  }
+  "rows": [
+    {
+      "name": "Notebook",
+      "sku": "009988776655",
+      "price": "4.99",
+      "stock": 8,
+      "date": "2024-03-14",
+      "currency": "$"
+    },
+    {
+      "name": "Pen Set",
+      "sku": "009988776656",
+      "price": "8.50",
+      "stock": 24,
+      "date": "2024-03-05",
+      "currency": "$"
+    }
+  ],
+  "needs_review": [],
+  "quarantine": [],
+  "currency_warnings": [
+    "AMBIGUOUS_CURRENCY"
+  ]
 }

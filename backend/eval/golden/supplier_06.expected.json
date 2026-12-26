@@ -7,11 +7,33 @@
     "stock": "Stok Count",
     "date": "Date Added"
   },
-  "representative_row": {
-    "name": "Garden Shears",
-    "sku": "GS-77",
-    "price": "24.50",
-    "stock": 7,
-    "date": "2024-06-02"
-  }
+  "rows": [
+    {
+      "name": "Garden Shears",
+      "sku": "GS-77",
+      "price": "24.50",
+      "stock": 7,
+      "date": "2024-06-02",
+      "currency": null
+    },
+    {
+      "name": "Watering Can",
+      "sku": "WC-13",
+      "price": null,
+      "stock": 5,
+      "date": "2024-06-03",
+      "currency": null
+    }
+  ],
+  "needs_review": [
+    "stock"
+  ],
+  "quarantine": [
+    [
+      2,
+      "price",
+      "AMBIGUOUS_NUMERIC"
+    ]
+  ],
+  "currency_warnings": []
 }

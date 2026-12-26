@@ -1,26 +1,22 @@
-# FormaData demo guide
+# Four-row inventory demo
 
-FormaData starts with the offline mock mapping provider, so this demo requires no API key and makes no LLM request.
+Start the local UI and API in mock mode using the [README](../README.md). Use synthetic files only.
 
-## Try it locally
+1. Choose **New data job**, then download the sample from the upload area. The same file is [in the demo directory](../demo/product_inventory_messy.csv). It has a header and four data rows.
+2. Upload it. Open **Upload & profile** to inspect examples. The pre-validation status is **Unchecked**. Return to **Review mapping**. Item Description supplies name, MRP supplies price, Available Qty supplies stock and Created On supplies date. Leave SKU unmapped. Vendor Notes is excluded.
+3. Confirm all choices with the checkbox and choose **Approve & clean**. Both previews should show one Valid and three Review labels. The five rejections belong to three rows.
 
-1. Start the backend and Vite frontend using the Windows commands in the README.
-2. Select **Data workspace** and download **sample supplier CSV**, or use `demo/product_inventory_messy.csv`.
-3. Upload the downloaded CSV. It contains five rows and supplier-style headers, currencies, missing stock, an ambiguous date, and invalid values.
-4. Review the profile and proposed Product Inventory mappings. Manually change any source selection you want to test.
-5. Approve and clean. Inspect accepted and quarantined row counts, the original and cleaned previews, issue explanations, and preserved source values.
-6. Download the cleaned CSV, validation report JSON, and quarantine CSV or JSON.
+| Parsed row | Expected result |
+|---|---|
+| 1 · Desk Lamp | Accepted. Exact price 1200.00, currency marker $, stock 8, date 2024-01-03. |
+| 2 · Side Table | Price 840, currency INR, stock 12. Quarantine 03/02/2024 as ambiguous. |
+| 3 · Wall Clock | Price 1050.5 with no currency. Missing stock is quarantined. |
+| 4 · Reading Chair | Three rejected values. The amount is unsupported, stock is negative and the date is invalid. |
 
-The downloadable example is input data only. It does not preload fabricated results or processing history. The overview illustrations are labeled as illustrative; live metrics remain empty until a real upload is processed.
+There are four mapped targets out of five and eleven populated cells out of sixteen. The displayed 80% coverage and 69% mapped completeness describe different properties. The derived currency column is outside both denominators. Inspect mixed, ambiguous and missing currency warnings. A valid row can still require a business decision about units.
 
-## Expected behavior
+Download the cleaned CSV (four parsed records), validation JSON and both quarantine formats (five entries each). Check the rejected originals in JSON. A CSV reader may auto-convert precise numbers, so import numeric columns as text for exact inspection.
 
-- The mock provider maps product name, price, stock, and date from matching headers; it may leave SKU unmapped.
-- The date `03/02/2024` is intentionally ambiguous and is quarantined rather than interpreted as month-first or day-first.
-- Missing stock, malformed price/date values, and negative stock remain represented in the output rows, with rejected cells blank and original values in the quarantine report.
-- `Vendor Notes` is an irrelevant column and remains visible only in the source preview; it is not mapped to the target schema.
-- The cleaned export retains all five parsed data rows. Do not treat a quarantined row as valid without reviewing the reasons and original values.
+**Edit exercise.** Return to mapping, unmap MRP and verify the results step is disabled. Confirm the new selection and reprocess. The revised run has four rejected values. Review the newly excluded source column. The old approval cannot be reused.
 
-## Golden evaluation
-
-Six synthetic fixtures under `backend/eval/golden/` test different headers and representations. Run `python backend/eval/run_eval.py` for deterministic offline mock results. This is a small smoke evaluation, not a real-provider accuracy claim or a browser E2E test. To run the separate remote evaluation requires explicit `--provider real` and a configured provider key.
+**Challenge exercise.** Upload [challenge 01](../backend/eval/golden/challenge_01.csv). Product Code should supply SKU and Name should supply the product name. Unit Price and List Price compete, so select one manually. In [challenge 02](../backend/eval/golden/challenge_02.csv), check how exact integers above the JavaScript safe range, mixed units and a clock-dependent date are handled. No provider credentials are needed.

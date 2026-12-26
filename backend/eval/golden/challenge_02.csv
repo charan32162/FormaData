@@ -1,0 +1,4 @@
+Product Name,SKU,Price,Quantity,Invoice Date
+Chair,0001,$5,9007199254740993,today
+Desk,0002,€5,9223372036854775807,14/03/2024
+Lamp,0003,₹5,-2,2024-02-30

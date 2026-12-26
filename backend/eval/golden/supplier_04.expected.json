@@ -7,11 +7,25 @@
     "stock": "Inventory Count",
     "date": "Last Updated"
   },
-  "representative_row": {
-    "name": "Ceiling Fan",
-    "sku": "CF-500",
-    "price": "1250.50",
-    "stock": 6,
-    "date": "2024-04-10"
-  }
+  "rows": [
+    {
+      "name": "Ceiling Fan",
+      "sku": "CF-500",
+      "price": "1250.50",
+      "stock": 6,
+      "date": "2024-04-10",
+      "currency": "INR"
+    },
+    {
+      "name": "Table Fan",
+      "sku": "TF-220",
+      "price": "890.00",
+      "stock": 15,
+      "date": "2024-04-11",
+      "currency": "INR"
+    }
+  ],
+  "needs_review": [],
+  "quarantine": [],
+  "currency_warnings": []
 }

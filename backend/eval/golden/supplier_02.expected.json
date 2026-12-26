@@ -7,11 +7,25 @@
     "stock": "Qty Available",
     "date": "Created At"
   },
-  "representative_row": {
-    "name": "Café Press",
-    "sku": "CP-88",
-    "price": "1234.50",
-    "stock": 10,
-    "date": "2024-02-03"
-  }
+  "rows": [
+    {
+      "name": "Café Press",
+      "sku": "CP-88",
+      "price": "1234.50",
+      "stock": 10,
+      "date": "2024-02-03",
+      "currency": "EUR"
+    },
+    {
+      "name": "Tea Tin",
+      "sku": "TT-11",
+      "price": "12.75",
+      "stock": 3,
+      "date": "2024-02-04",
+      "currency": "EUR"
+    }
+  ],
+  "needs_review": [],
+  "quarantine": [],
+  "currency_warnings": []
 }

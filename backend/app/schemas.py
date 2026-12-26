@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
 
 
 class ColumnProfile(BaseModel):
@@ -18,6 +18,8 @@ class DatasetProfile(BaseModel):
     duplicate_rows: int
     columns: list[ColumnProfile]
     preview: list[dict[str, str | None]]
+    skipped_blank_records: int = 0
+    remote_available: bool = False
 
 
 class MappingColumn(BaseModel):
@@ -61,6 +63,7 @@ class QuarantineEntry(BaseModel):
         "MISSING_REQUIRED_VALUE",
         "UNSUPPORTED_FORMAT",
         "INVALID_MAPPING",
+        "CURRENCY_CONFLICT",
         "VALIDATION_FAILED",
     ]
     explanation: str
@@ -75,6 +78,7 @@ class MappingRecommendations(BaseModel):
 
 
 class MappingRequest(BaseModel):
+    allow_remote: StrictBool = False
     upload_id: str = Field(min_length=1, max_length=64)
 
 
@@ -82,18 +86,28 @@ class ApprovedMapping(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     target_field: str
-    source_column: str | None = None
-    approved: bool = True
+    source_column: str = Field(min_length=1, max_length=255)
+    approved: StrictBool
+    currency_column: str | None = Field(default=None, min_length=1, max_length=255)
+
+    @model_validator(mode="after")
+    def explicit_approval(self) -> "ApprovedMapping":
+        if self.currency_column is not None and self.target_field != "price":
+            raise ValueError("A currency source can only accompany price.")
+        if not self.approved or not self.source_column.strip():
+            raise ValueError("Submit only explicitly approved, mapped fields.")
+        return self
 
 
 class ProcessRequest(BaseModel):
     upload_id: str = Field(min_length=1, max_length=64)
-    mappings: list[ApprovedMapping]
+    mappings: list[ApprovedMapping] = Field(max_length=5)
 
     @model_validator(mode="after")
     def unique_mappings(self) -> "ProcessRequest":
-        sources = [item.source_column for item in self.mappings if item.approved and item.source_column]
-        targets = [item.target_field for item in self.mappings if item.approved and item.source_column]
+        sources = [item.source_column for item in self.mappings]
+        sources.extend(item.currency_column for item in self.mappings if item.currency_column)
+        targets = [item.target_field for item in self.mappings]
         if len(sources) != len(set(sources)):
             raise ValueError("A source column can only be used once.")
         if len(targets) != len(set(targets)):
@@ -125,7 +139,8 @@ class ProcessResponse(BaseModel):
     issues: list[ValidationIssue]
     quarantine: list[QuarantineEntry]
     original_preview: list[dict[str, str | None]]
-    cleaned_preview: list[dict[str, str | int | float | None]]
+    cleaned_preview: list[dict[str, str | None]]
+    currency_warnings: list[str]
     columns: list[str]
     export_scope: Literal["all_rows"] = "all_rows"
 

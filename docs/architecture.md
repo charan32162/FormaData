@@ -1,81 +1,49 @@
-# FormaData architecture
+# FormaData · Phase A architecture
 
-FormaData is a local-first, single-process MVP for preparing supplier inventory CSVs. The browser uploads a bounded file to FastAPI; Python retains a temporary copy in process memory, profiles it, obtains mapping suggestions, and applies only human-approved deterministic operations.
-
-```mermaid
-flowchart LR
-  User[Human reviewer] --> UI[React + TypeScript UI]
-  UI --> API[FastAPI API]
-  API --> CSV[Bounded CSV parser and profiler]
-  CSV --> Store[(Short-lived in-memory sessions)]
-  API --> Provider[Mapping provider adapter]
-  Provider --> Mock[Offline mock provider]
-  Provider -. optional metadata and masked samples .-> LLM[OpenAI-compatible endpoint]
-  API --> Review[Validated mapping suggestions]
-  Review --> User
-  User --> Approved[ApprovedMapping request]
-  Approved --> Transform[Deterministic pandas/Python cleaning]
-  Transform --> Validate[Validation and quarantine]
-  Validate --> Exports[Clean CSV, report JSON, quarantine CSV/JSON]
-  Exports --> UI
-```
+The React client talks to a single local FastAPI process. All transformations are fixed Python operations. Approval is an explicit assertion from the local reviewer.
 
 ```mermaid
 flowchart TD
-  A[Upload CSV] --> B[Validate extension, bytes, rows, columns, encoding, delimiters]
-  B --> C[Profile columns and bounded preview]
-  C --> D[Suggest one-to-one mappings]
-  D --> E[Validate response and allow one repair]
-  E --> F[Human reviews and edits source columns]
-  F --> G[Approve mapping]
-  G --> H[Apply closed deterministic operations]
-  H --> I[Validate required name, numeric fields, and dates]
-  I --> J{Any row with rejected fields?}
-  J -->|No| K[Accepted row]
-  J -->|Yes| L[Quarantined row with source value and reason]
-  K --> M[All rows retained in cleaned CSV]
-  L --> M
-  L --> N[Quarantine and validation reports]
+  UI[React + TypeScript] -->|CSV| U[FastAPI upload]
+  U --> R[Strict CSV reader in thread pool]
+  R --> F[DataFrame of original strings]
+  F --> P[Profile once]
+  P --> S[(Upload session with frame and profile)]
+  S --> M[Local token matcher]
+  S -. explicit remote opt-in .-> A[Optional provider and one repair]
+  A --> V[Validate recommendations]
+  M --> V
+  V --> H[Review mappings and exclusions]
+  H -->|approved subset| D[Validate request and sources]
+  S --> D
+  D --> T[Deterministic cleaning and validation]
+  T --> O[(Processed result session)]
+  O --> E[Cleaned CSV and validation JSON]
+  O --> Q[Quarantine CSV and JSON]
+  E --> UI
+  Q --> UI
 ```
 
-## Trust boundaries and data flow
+## Intake and sessions
 
-- The frontend sends CSV bytes only to the configured FormaData backend.
-- The default mock provider is local and offline. The optional remote adapter can receive source column names, inferred types, and up to three short pattern-masked sample values per column. It never receives the file or full rows. Masking is heuristic and not anonymization.
-- Provider responses are parsed and validated against Pydantic contracts, known source/target columns, uniqueness constraints, and a field-specific operation allowlist. One bounded repair is attempted; valid independent suggestions are retained and unresolved fields require review.
-- `ApprovedMapping` records explicit human approval. The transformation layer does not accept or execute code from a provider.
-- Invalid values are blanked in cleaned target cells and preserved as structured quarantine entries with original data row number, source column, raw value, target, reason code, explanation, stage, and severity. CSV exports neutralize formula-like string values.
+The handler reads up to the configured byte cap plus one after multipart processing. The framework may spool uploads to a temporary file. The synchronous reader and profiler run in the existing thread pool. No persistent worker is used.
 
-## Row accounting
+One strict reader checks encoding, delimiter, record widths, row and column limits and builds columns of raw strings. Truly empty records are counted and skipped. Whitespace-only fields and quoted empty values remain eligible for validation. Duplicate headers receive suffixes. A type hint uses at most the first 256 nonblank values, with identifier headers treated as text. Missing counts and exact duplicate detection cover the entire frame.
 
-The unit of accounting is a parsed data row; completely blank physical CSV lines are ignored by the parser. A row is **quarantined** once if any mapped cell in it has a cleaning or validation issue, even if it has multiple quarantined values. The response separately reports the number of rejected values as `quarantine_count`. The invariant is:
+A UUID identifies a frame and its profile in one locked store entry. Suggestions reuse it and processing reuses the bounded original preview. No secondary unbounded cache exists. Each type of session is capped at ten and the oldest is evicted on overflow. The default 30-minute lifetime starts separately for each upload and processed result. Expiry is checked on store access. Restart clears both stores.
+
+## Decisions and execution
+
+The mock provider matches tokens and phrases. Close competing sources remain unselected. A unique typo may be suggested for review. A configured remote adapter receives metadata only after an explicit request. Its output is constrained by target names, source existence, uniqueness, allowed operations and status checks. A repair cannot take a source from a valid independent mapping. Unresolved conflicts go to manual review.
+
+The client requires a review checkbox and an approval action. Only selected mappings are submitted with literal true. Optional price currency metadata is approved within that mapping. The server validates uniqueness and membership and requires name. A request generation counter invalidates previous results, pending callbacks, errors and approval when mappings change, an upload starts or the workspace resets. Old process URLs remain valid for their original session lifetime.
+
+Cleaning reads each row with precomputed source positions and bounded caches for stock, price and date. Currency context participates in the price cache key. Python integers and Decimal values remain exact in object columns. The API and CSV format precise values as strings before pandas or browser numeric coercion. Date parsing uses explicit calendar components. No model code or expressions are evaluated.
+
+## Accounting and outputs
 
 `total_rows = processed_rows = exported_rows = accepted_rows + quarantined_rows`
 
-`valid_rows` aliases accepted rows and `invalid_rows` aliases quarantined rows for compatibility. The cleaned CSV contains every row and leaves rejected target cells empty; original values are only recovered through quarantine. Duplicate rows are counted during profiling but never silently removed.
+Row numbers are one-based parsed record ordinals. A row can have several rejected cells and counts once as quarantined. The standardized CSV retains every parsed record. It contains the five target fields plus derived currency. Raw rejections are retained separately. Mapping coverage uses five possible targets. Completeness counts nonmissing mapped target cells. Currency warnings are separately visible and do not imply currency conversion.
 
-## Runtime shape and limits
-
-Sessions are in-memory, bounded, and expire after 30 minutes. At most ten uploads and ten processed results are retained per process. A process restart clears them, and separate workers do not share state. Upload defaults are 10 MiB, 100,000 rows, 100 columns, and 255 printable filename characters. These limits are application checks; an internet-facing deployment must also configure body-size and timeout limits at its proxy/server boundary.
-
-The API is a FastAPI ASGI process, the UI is a Vite-built static SPA, and the session store is not a production persistence layer. A plausible later deployment would put a TLS reverse proxy in front of a single FastAPI service and static frontend, keep provider credentials in server-side secret storage, and add authentication, per-user isolation, durable storage, rate limiting, monitoring, retention controls, and backup/recovery before accepting real customer data. No deployment has been performed.
-
-## Local commands
-
-From the repository root in PowerShell, use two terminals:
-
-```powershell
-Set-Location backend
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-Copy-Item .env.example .env
-python -m uvicorn app.main:app --reload
-```
-
-```powershell
-Set-Location frontend
-npm ci
-Copy-Item .env.example .env.local
-npm run dev
-```
+Results use the same issue rows for both preview tabs. The first eight rows and up to 200 issues and rejected cells appear inline. The CSV writer formats rows directly into an in-memory buffer without copying the frame. Full reports are assembled in memory. See [the API changes](api-phase-a.md), [benchmark evidence](benchmarks.md) and [security notes](security.md).

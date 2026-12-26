@@ -1,4 +1,3 @@
-import csv
 import io
 import json
 import logging
@@ -8,21 +7,23 @@ from pathlib import Path
 
 import pandas as pd
 from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 
 from app.config import get_settings
-from app.schemas import DatasetProfile, MappingColumn, MappingRecommendations, MappingRequest, ProcessRequest, ProcessResponse
-from app.services.csv_service import CsvInputError, build_profile, parse_csv, sanitize_filename
+from app.schemas import DatasetProfile, MappingColumn, MappingRecommendations, MappingRequest, ProcessRequest, ProcessResponse, QuarantineEntry
+from app.services.csv_service import CsvInputError, parse_csv, sanitize_filename
 from app.services.mapping import (
     TARGET_FIELDS,
+    MockMappingProvider,
     MappingProviderInvalidResponse,
     MappingProviderUnavailable,
     get_provider,
     validate_recommendations,
 )
-from app.services.transform import export_frame, process_frame
+from app.services.transform import process_frame, write_csv
 from app.store import store
 
 logging.basicConfig(level=logging.INFO)
@@ -32,17 +33,15 @@ settings = get_settings()
 DEMO_CSV = Path(__file__).resolve().parents[2] / "demo" / "product_inventory_messy.csv"
 
 
-def _preview_value(value: object) -> object:
+def _preview_value(value: object) -> str | None:
     if pd.isna(value):
         return None
     if isinstance(value, Decimal):
-        return float(value)
-    if hasattr(value, "item"):
-        return value.item()
-    return value
+        return format(value, "f")
+    return str(value)
 
 
-app = FastAPI(title=settings.app_name, version="0.1.0")
+app = FastAPI(title=settings.app_name, version="0.2.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.allowed_origins,
@@ -67,6 +66,7 @@ def health() -> dict[str, str]:
 def schema() -> dict[str, object]:
     return {
         "id": "product_inventory",
+        "derived_fields": [{"name": "currency", "from": "price"}],
         "name": "Product Inventory",
         "fields": [{"name": name, "label": label} for name, label in TARGET_FIELDS.items()],
     }
@@ -90,7 +90,8 @@ async def upload_csv(file: UploadFile = File(...)) -> DatasetProfile:
         contents = await file.read(settings.max_upload_bytes + 1)
         if len(contents) > settings.max_upload_bytes:
             raise HTTPException(status_code=413, detail=f"File exceeds the {settings.max_upload_bytes // (1024 * 1024)} MB upload limit.")
-        return parse_csv(contents, filename, settings.max_rows, settings.max_columns)
+        profile = await run_in_threadpool(parse_csv, contents, filename, settings.max_rows, settings.max_columns)
+        return profile.model_copy(update={"remote_available": settings.ai_provider.lower() == "openai"})
     except HTTPException:
         raise
     except CsvInputError as exc:
@@ -105,9 +106,12 @@ def suggest_mappings(payload: MappingRequest) -> MappingRecommendations:
     dataset = store.get_dataset(upload_id)
     if dataset is None:
         raise HTTPException(status_code=404, detail="Upload session expired. Upload the CSV again.")
-    profile = build_profile(upload_id, dataset.frame, dataset.filename)
+    profile = dataset.profile
     try:
-        provider = get_provider()
+        if settings.ai_provider.lower() == "openai" and not payload.allow_remote:
+            provider = MockMappingProvider()
+        else:
+            provider = get_provider()
         safe_columns = [
             MappingColumn(
                 name=column.name,
@@ -150,15 +154,14 @@ def process_dataset(request: ProcessRequest) -> ProcessResponse:
     known_fields = set(TARGET_FIELDS)
     for mapping in request.mappings:
         if mapping.target_field not in known_fields:
-            raise HTTPException(status_code=422, detail=f"Unknown target field '{mapping.target_field}'.")
-        if mapping.source_column and mapping.source_column not in dataset.frame.columns:
-            raise HTTPException(status_code=422, detail=f"Unknown source column '{mapping.source_column}'.")
+            raise HTTPException(status_code=422, detail="Unknown target field.")
+        if mapping.currency_column and mapping.currency_column not in dataset.frame.columns:
+            raise HTTPException(status_code=422, detail="Unknown currency column.")
+        if mapping.source_column not in dataset.frame.columns:
+            raise HTTPException(status_code=422, detail="Unknown source column.")
     result = process_frame(dataset.frame, request.mappings)
     process_id = store.add_processed(result)
-    original_preview = [
-        {str(key): None if pd.isna(value) else str(value)[:500] for key, value in row.items()}
-        for row in dataset.frame.head(8).to_dict(orient="records")
-    ]
+    original_preview = dataset.profile.preview
     cleaned_preview = []
     for row in result.cleaned.head(8).to_dict(orient="records"):
         cleaned_preview.append(
@@ -184,6 +187,7 @@ def process_dataset(request: ProcessRequest) -> ProcessResponse:
         original_preview=original_preview,
         cleaned_preview=cleaned_preview,
         columns=list(result.cleaned.columns),
+        currency_warnings=result.report["currency_warnings"],
     )
 
 
@@ -193,7 +197,7 @@ def export_cleaned(process_id: str) -> StreamingResponse:
     if result is None:
         raise HTTPException(status_code=404, detail="Export session expired. Process the CSV again.")
     output = io.StringIO()
-    export_frame(result.cleaned).to_csv(output, index=False, quoting=csv.QUOTE_MINIMAL)
+    write_csv(output, result.cleaned.columns, result.cleaned.itertuples(index=False, name=None))
     safe_id = re.sub(r"[^a-zA-Z0-9-]", "", process_id)[:12]
     return StreamingResponse(
         iter([output.getvalue()]),
@@ -246,20 +250,8 @@ def export_quarantine_csv(process_id: str) -> StreamingResponse:
     if result is None:
         raise HTTPException(status_code=404, detail="Quarantine session expired. Process the CSV again.")
     output = io.StringIO()
-    quarantine_frame = pd.DataFrame(
-        [entry.model_dump() for entry in result.quarantine],
-        columns=(
-            "row_number",
-            "source_column",
-            "raw_value",
-            "target_field",
-            "reason_code",
-            "explanation",
-            "processing_stage",
-            "severity",
-        ),
-    )
-    export_frame(quarantine_frame).to_csv(output, index=False, quoting=csv.QUOTE_MINIMAL)
+    columns = tuple(QuarantineEntry.model_fields)
+    write_csv(output, columns, (entry.model_dump().values() for entry in result.quarantine))
     return StreamingResponse(
         iter([output.getvalue()]),
         media_type="text/csv; charset=utf-8",
