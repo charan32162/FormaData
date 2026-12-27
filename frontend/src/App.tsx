@@ -1,13 +1,14 @@
+import { Overview } from "./Overview";
 import { Assistant } from "./Assistant";
 import { RepairStudio } from "./RepairStudio";
 import { TemplatePanel } from "./TemplatePanel";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 import {
-  ArrowDownToLine, ArrowRight, ArrowUpRight, BadgeCheck, BarChart3,
+  ArrowDownToLine, ArrowRight, ArrowUpRight, BarChart3,
   Check, CheckCircle2, ChevronDown, CircleAlert, ClipboardCheck, FileSpreadsheet,
   FileUp, HelpCircle, LayoutDashboard, LoaderCircle, LockKeyhole, Menu, Plus,
-  RefreshCw, ShieldCheck, Sparkles, WandSparkles, X,
+  RefreshCw, ShieldCheck, Sparkles, X,
 } from "lucide-react";
 import { WorkbookPicker, ExportPicker, inspectBook, type Book } from "./Formats";
 import { API_URL, exampleCsvUrl, exportUrl, processCsv, suggestMappings, uploadCsv } from "./api";
@@ -40,6 +41,32 @@ function App() {
   const [mobileMenu, setMobileMenu] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
+  const [theme,setTheme]=useState(()=>{
+    try{return localStorage.getItem("formadata.theme")||"system"}catch{return "system"}
+  });
+  const [compact,setCompact]=useState(false);
+  useEffect(()=>{
+    const media=matchMedia("(prefers-color-scheme: dark)");
+    function sync(){document.documentElement.dataset.theme=theme==="system"?(media.matches?"dark":"light"):theme}
+    sync();
+    media.addEventListener("change",sync);
+    try{localStorage.setItem("formadata.theme",theme)}catch{/* session only */}
+    return ()=>media.removeEventListener("change",sync);
+  },[theme]);
+  useEffect(()=>{
+    const main=document.querySelector("main");
+    if(!mobileMenu || !main)return;
+    main.inert=true;
+    const desktop=matchMedia("(min-width:801px)");
+    const reset=()=>setMobileMenu(false);
+    desktop.addEventListener("change",reset);
+    document.querySelector<HTMLButtonElement>(".mobile-close")?.focus();
+    const escape=(e:KeyboardEvent)=>{
+      if(e.key==="Escape"){main.inert=false;setMobileMenu(false);document.querySelector<HTMLButtonElement>(".mobile-menu")?.focus()}
+    }
+    document.addEventListener("keydown",escape);
+    return ()=>{desktop.removeEventListener("change",reset);main.inert=false;document.removeEventListener("keydown",escape)};
+  },[mobileMenu]);
   const generation = useRef(0);
   const [provider, setProvider] = useState("");
   const [pending, setPending] = useState("");
@@ -171,11 +198,11 @@ function App() {
   const canProcess = reviewed && Boolean(mappings.find((item) => item.target_field === "name")?.source_column);
 
   return (
-    <div className="app-shell">
+    <div className={compact?"app-shell compact":"app-shell"}>
       <aside className={`sidebar ${mobileMenu ? "sidebar-open" : ""}`}>
         <div className="brand-lockup">
-          <div className="brand-mark"><span></span><span></span><span></span><span></span></div>
-          <span className="brand-name">formadata</span>
+          <svg aria-hidden="true" width="32" height="32" viewBox="0 0 32 32"><path fill="#638aff" d="M3 4h27l-5 7H10v17H3z"/><path fill="#59dfef" d="M13 14h12l-5 7h-7z"/></svg>
+          <span className="brand-name">FormaData</span>
           <button className="icon-button mobile-close" onClick={() => setMobileMenu(false)} aria-label="Close menu"><X size={17} /></button>
         </div>
         <div className="workspace-label">WORKSPACE</div>
@@ -183,18 +210,19 @@ function App() {
         <button className={`nav-link ${view === "workflow" ? "nav-active" : ""}`} onClick={() => { setView("workflow"); setMobileMenu(false); }}><FileSpreadsheet size={17} />Data workspace</button>
         <div className="sidebar-bottom">
           <a className="sidebar-help" href="https://github.com/charan32162/FormaData/blob/main/docs/demo-guide.md" target="_blank" rel="noreferrer"><div className="help-icon"><HelpCircle size={16} /></div><div><strong>Need a hand?</strong><span>Read the quick-start guide</span></div><ArrowUpRight size={14} /></a>
-          <div className="profile-row"><div className="avatar">FD</div><div className="profile-copy"><strong>Local workspace</strong><span>Single-process MVP</span></div><ChevronDown size={15} className="muted-icon" /></div>
+          <div className="profile-row"><div className="avatar">FD</div><div className="profile-copy"><strong>Local workspace</strong><span>Session storage</span></div></div>
         </div>
       </aside>
       {mobileMenu && <button className="mobile-backdrop" onClick={() => setMobileMenu(false)} aria-label="Close menu" />}
       <main className="main-area">
         <header className="topbar">
-          <div className="topbar-left"><button className="icon-button mobile-menu" onClick={() => setMobileMenu(true)} aria-label="Open menu"><Menu size={19} /></button><span className="crumb">Workspace</span><span className="crumb-separator">/</span><span className="crumb-current">{view === "dashboard" ? "Overview" : "Data workspace"}</span></div>
-          <div className="topbar-right"><span className="secure-label"><LockKeyhole size={13} />Temporary workspace</span><div className="avatar top-avatar">FD</div></div>
+          <div className="topbar-left"><button className="collapse-nav" aria-label="Toggle sidebar" aria-expanded={!compact} onClick={()=>setCompact(!compact)}><Menu size={18}/></button><button aria-expanded={mobileMenu} className="icon-button mobile-menu" onClick={() => setMobileMenu(true)} aria-label="Open menu"><Menu size={19} /></button><span className="crumb">Workspace</span><span className="crumb-separator">/</span><span className="crumb-current">{view === "dashboard" ? "Overview" : "Data workspace"}</span></div>
+          <div className="topbar-right"><span className="secure-label"><LockKeyhole size={13} />Temporary workspace</span><select aria-label="Theme" value={theme} onChange={e=>setTheme(e.target.value)}>
+            <option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
         </header>
         <div className="page-content">
           {view === "dashboard"
-            ? <Dashboard result={result} onStart={() => { startOver(); setView("workflow"); }} />
+            ? <Overview profile={profile} resume={()=>setView("workflow")} result={result} onStart={() => { startOver(); setView("workflow"); }} />
             : <Workflow
                 intake={<>{source && <p className="phase-note">{source}</p>}
                   {book && <WorkbookPicker book={book} choose={handleFile}/>}</>}
@@ -223,34 +251,6 @@ function App() {
       </main>
     </div>
   );
-}
-
-function Dashboard({ onStart, result }: { onStart: () => void; result: ProcessResult | null }) {
-  return (
-    <div className="dashboard-page fade-in">
-      <div className="page-heading">
-        <div><div className="eyebrow"><span className="eyebrow-dot"></span>YOUR DATA, IN GOOD SHAPE</div><h1>Good morning, <span className="heading-soft">let’s get to work.</span></h1><p>Turn inconsistent spreadsheets into data you can trust.</p></div>
-        <button className="button button-primary" onClick={onStart}><Plus size={17} />New data job</button>
-      </div>
-      <section className="hero-card">
-        <div className="hero-copy"><div className="hero-kicker"><Sparkles size={14} /> A smarter way to standardize</div><h2>Make messy data<br />make sense.</h2><p>Bring your supplier files in. Get clean, consistent data out—with a human in control at every step.</p><button className="button button-white" onClick={onStart}>Start a data job<ArrowRight size={16} /></button><div className="hero-assurance"><ShieldCheck size={14} /> Illustrative preview · Local suggestions by default.</div></div>
-        <div className="hero-visual" aria-hidden="true"><div className="orbit orbit-one"></div><div className="orbit orbit-two"></div><div className="visual-card messy-card"><div className="visual-card-head"><span className="mini-dot dot-coral"></span><span className="mini-dot dot-amber"></span><span className="mini-dot dot-mint"></span><span>vendor_upload.csv</span></div><div className="visual-row"><span>Item Desc.</span><span>Unit Cost</span><span>Avail.</span></div><div className="visual-row"><span>Desk Lamp</span><span>$1,200.00</span><span>008</span></div><div className="visual-row"><span>Side table</span><span>₹ 840</span><span>12</span></div><div className="visual-row dim-row"><span>Wall clock</span><span>1,050.00</span><span>—</span></div></div><div className="transform-arrow"><WandSparkles size={17} /></div><div className="visual-card clean-card"><div className="clean-head"><div className="clean-check"><Check size={12} /></div><span>Ready to use</span></div><div className="clean-row"><span>Product</span><strong>Desk Lamp</strong></div><div className="clean-row"><span>Price</span><strong>$1,200.00</strong></div><div className="clean-row"><span>Stock</span><strong>8 units</strong></div><div className="clean-row"><span>Status</span><span className="clean-status">Validated</span></div></div><div className="floating-badge"><div className="badge-icon"><BadgeCheck size={17} /></div><div><strong>Human approved</strong><span>Mapping reviewed</span></div></div></div>
-        <div className="hero-decoration decoration-one"></div><div className="hero-decoration decoration-two"></div>
-      </section>
-      <div className="section-title-row"><div><h2 className="section-title">Your workspace</h2><p className="section-subtitle">A clear view of where things stand.</p></div><span className="period-label">{result ? "Current result" : "Ready for upload"}</span></div>
-      <div className="metrics-grid">
-        <Metric icon={<FileSpreadsheet size={17} />} label="Rows accepted" value={result?.accepted_rows.toLocaleString() ?? "—"} note="Current result" tone="blue" />
-        <Metric icon={<ClipboardCheck size={17} />} label="Rows validated" value={result?.processed_rows.toLocaleString() ?? "—"} note="Includes quarantined rows" tone="green" />
-        <Metric icon={<BarChart3 size={17} />} label="Mapped completeness" value={result ? result.quality_score + "%" : "—"} note="Filled cells in mapped fields" tone="violet" />
-      </div>
-      <section className="getting-started"><div className="getting-icon"><FileUp size={19} /></div><div className="getting-copy"><strong>Start a new import</strong><span>Drop in a file and FormaData will profile it, suggest a schema mapping, then let you review before anything changes.</span></div><button className="text-button" onClick={onStart}>Upload a file<ArrowRight size={15} /></button></section>
-      <div className="principle-line"><span className="principle-mark"><ShieldCheck size={15} /></span><span><strong>AI suggests.</strong> Python executes. Validation verifies. <strong>You approve.</strong></span></div>
-    </div>
-  );
-}
-
-function Metric({ icon, label, value, note, tone }: { icon: ReactNode; label: string; value: string; note: string; tone: string }) {
-  return <div className="metric-card"><div className={`metric-icon ${tone}`}>{icon}</div><div className="metric-label">{label}</div><div className="metric-value">{value}</div><div className="metric-note">{note}</div></div>;
 }
 
 interface WorkflowProps {
@@ -285,7 +285,7 @@ function Workflow(props: WorkflowProps) {
         ))}
         <div className="stepper-progress"><div style={{ width: `${stepIndex * 50}%` }} /></div>
       </div>
-      {error && <div className="alert alert-error"><CircleAlert size={17} /><span>{error}</span>{suggestionFailed && step === "mapping" && <button className="retry-button" onClick={retrySuggestions} disabled={isLoading}>{isLoading ? "Retrying…" : "Retry suggestions"}</button>}<button aria-label="Dismiss error" onClick={() => setError("")}><X size={15} /></button></div>}
+      {error && <div role="alert" className="alert alert-error"><CircleAlert size={17} /><span>{error}</span>{suggestionFailed && step === "mapping" && <button className="retry-button" onClick={retrySuggestions} disabled={isLoading}>{isLoading ? "Retrying…" : "Retry suggestions"}</button>}<button aria-label="Dismiss error" onClick={() => setError("")}><X size={15} /></button></div>}
       {props.intake}
       {step === "upload" && <UploadStep {...{ profile, isLoading, dragging, setDragging, fileInput, handleFile }} />}
       <div hidden={step === "upload"}>{props.templates}</div>
@@ -304,7 +304,7 @@ function UploadStep({ profile, isLoading, dragging, setDragging, fileInput, hand
       <div className="upload-main">
         {!profile ? <>
           <div className={`dropzone ${dragging ? "dropzone-active" : ""}`} onDragOver={(event) => { event.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={(event) => { event.preventDefault(); setDragging(false); handleFile(event.dataTransfer.files[0]); }} onClick={() => fileInput.current?.click()} role="button" tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); fileInput.current?.click(); } }}>
-            <input ref={fileInput} type="file" accept=".csv,.xlsx,.json" className="visually-hidden" onChange={(event) => handleFile(event.target.files?.[0])} />
+            <input ref={fileInput} type="file" accept=".csv,.xlsx,.json" aria-label="Upload inventory" className="visually-hidden" onChange={(event) => handleFile(event.target.files?.[0])} />
             <div className="upload-icon">{isLoading ? <LoaderCircle size={23} className="spin" /> : <FileUp size={23} />}</div>
             <h2>{isLoading ? "Profiling your file…" : "Drop your inventory file here"}</h2><p>{isLoading ? "Checking columns and preparing a safe preview." : "or click to browse from your computer"}</p>
             {!isLoading && <button className="button button-primary" type="button" onClick={(event) => { event.stopPropagation(); fileInput.current?.click(); }}><Plus size={16} />Choose a file</button>}
@@ -329,7 +329,7 @@ function AsideStep({ number, title, body }: { number: string; title: string; bod
 }
 
 function ProfileCard({ profile }: { profile: DatasetProfile }) {
-  return <section className="profile-card card"><div className="profile-card-heading"><div className="file-icon"><FileSpreadsheet size={19} /></div><div><strong>{profile.filename}</strong><span>Ready to map</span></div><span className="ready-chip"><CheckCircle2 size={13} />Profiled</span></div><div className="profile-stats"><MiniStat value={profile.row_count.toLocaleString()} label="Rows" /><MiniStat value={profile.column_count} label="Columns" /><MiniStat value={profile.duplicate_rows} label="Duplicate rows" /></div><div className="profile-column-heading">TYPE HINTS · UP TO 256 NONBLANK VALUES <span>{profile.columns.length} total</span></div><div className="detected-columns">{profile.columns.map((column) => <div className="detected-column" key={column.name}><div><span className="column-name">{column.name}</span><span className={`type-badge type-${column.inferred_type}`}>{column.inferred_type}</span></div><span className="column-meta">{column.missing_count} missing</span></div>)}</div><div className="sample-preview"><strong>Sample rows</strong><DataTable rows={profile.preview.slice(0, 3)} columns={profile.columns.map((column) => column.name)} /></div></section>;
+  return <section className="profile-card card"><div className="profile-card-heading"><div className="file-icon"><FileSpreadsheet size={19} /></div><div><strong>{profile.filename}</strong><span>Ready to map</span></div><span className="ready-chip"><CheckCircle2 size={13} />Profiled</span></div><div className="profile-stats"><MiniStat value={profile.row_count.toLocaleString()} label="Rows" /><MiniStat value={profile.column_count} label="Columns" /><MiniStat value={profile.duplicate_rows} label="Duplicate rows" /></div><div className="profile-column-heading">TYPE HINTS · UP TO 256 NONBLANK VALUES <span>{profile.columns.length} total</span></div><div className="detected-columns">{profile.columns.map((column) => <div className="detected-column" key={column.name}><div><span className="column-name">{column.name}</span><span className={`type-badge type-${column.inferred_type}`}>{column.inferred_type}</span></div><span className="column-meta">{column.missing_count} missing</span></div>)}</div><div className="sample-preview"><strong>Sample rows · first {Math.min(3,profile.row_count)} records · 500 character preview limit</strong><DataTable rows={profile.preview.slice(0, 3)} columns={profile.columns.map((column) => column.name)} /></div></section>;
 }
 
 function MiniStat({ value, label }: { value: string | number; label: string }) {
