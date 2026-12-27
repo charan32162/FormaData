@@ -104,6 +104,12 @@ def parse_csv(contents: bytes, filename: str, max_rows: int, max_columns: int) -
     frame = pd.DataFrame(dict(zip(headers, columns)), dtype=object)
     del columns
     profile = build_profile(str(uuid4()), frame, filename)
+    # Include every affected source, including the first occurrence and suffix collisions.
+    originals = [v.strip() or f"column_{i}" for i, v in enumerate(raw_headers, 1)]
+    profile.duplicate_headers = [
+        name for name, original in zip(headers, originals)
+        if originals.count(original) > 1 or name != original
+    ]
     profile.skipped_blank_records = skipped
     store.add_dataset(frame, profile)
     return profile

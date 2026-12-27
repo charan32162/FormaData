@@ -9,6 +9,7 @@ export interface ColumnProfile {
 
 export interface DatasetProfile {
   remote_available: boolean;
+  duplicate_headers?: string[];
   skipped_blank_records: number;
   upload_id: string;
   filename: string;

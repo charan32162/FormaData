@@ -1,5 +1,7 @@
 # FormaData
 
+[Reusable mapping templates and three-week schema drift demo](docs/templates.md)
+
 [Explainable mapping, score rules and frozen comparison](docs/smart-mapping.md) · Expand alternatives during mapping review to choose among competing columns.
 
 FormaData converts supplier CSVs into a reviewed inventory dataset. A local matcher suggests columns, a person approves the selection, and Python applies fixed rules. Every parsed row stays in the standardized CSV. Rejected cells remain recoverable with their raw values and reasons.

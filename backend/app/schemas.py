@@ -18,6 +18,7 @@ class DatasetProfile(BaseModel):
     duplicate_rows: int
     columns: list[ColumnProfile]
     preview: list[dict[str, str | None]]
+    duplicate_headers: list[str] = Field(default_factory=list)
     skipped_blank_records: int = 0
     remote_available: bool = False
 
