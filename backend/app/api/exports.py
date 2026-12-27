@@ -1,8 +1,11 @@
 import io
+from decimal import Decimal
 import json
 import re
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException, Response
+from app.services.formats import excel
+from app.services.csv_service import CsvInputError
 from fastapi.responses import StreamingResponse
 
 from app.schemas import QuarantineEntry
@@ -70,3 +73,34 @@ def export_quarantine_csv(process_id: str) -> StreamingResponse:
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": 'attachment; filename="formadata-quarantine.csv"'},
     )
+
+
+@router.get("/api/exports/{process_id}/cleaned.xlsx")
+def export_excel(process_id: str):
+    frame = export_result(process_id).cleaned
+    try:
+        return Response(excel(frame), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        headers={"Content-Disposition": "attachment; filename=inventory.xlsx"})
+    except CsvInputError as exc:
+        raise HTTPException(422, "Unsupported Excel cell. Download CSV or JSON.") from exc
+
+
+@router.get("/api/exports/{process_id}/cleaned.json")
+def export_json(process_id: str):
+    frame = export_result(process_id).cleaned
+
+    return StreamingResponse(json_chunks(frame), media_type="application/json",
+                             headers={"Content-Disposition": "attachment; filename=inventory.json"})
+
+
+def json_chunks(frame):
+    yield "["
+    buffer = []
+    for i, row in enumerate(frame.itertuples(index=False, name=None)):
+        record = {k: None if v is None else (format(v, "f") if isinstance(v, Decimal) else str(v))
+                  for k, v in zip(frame.columns, row)}
+        buffer.append(("," if i else "") + json.dumps(record))
+        if len(buffer) == 128:
+            yield "".join(buffer)
+            buffer.clear()
+    yield "".join(buffer)+"]"

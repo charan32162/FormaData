@@ -21,10 +21,10 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return response.json() as Promise<T>;
 }
 
-export async function uploadCsv(file: File): Promise<DatasetProfile> {
+export async function uploadCsv(file: File, query = ""): Promise<DatasetProfile> {
   const form = new FormData();
   form.append("file", file);
-  return request<DatasetProfile>("/api/uploads", { method: "POST", body: form });
+  return request<DatasetProfile>("/api/uploads"+query, { method: "POST", body: form });
 }
 
 export async function suggestMappings(uploadId: string, allowRemote = false): Promise<{ mappings: Mapping[]; provider: string; note: string }> {
@@ -53,7 +53,7 @@ export async function processCsv(uploadId: string, mappings: Mapping[]): Promise
 
 export function exportUrl(
   processId: string,
-  kind: "cleaned.csv" | "validation.json" | "quarantine.json" | "quarantine.csv",
+  kind: "cleaned.xlsx" | "cleaned.json" | "cleaned.csv" | "validation.json" | "quarantine.json" | "quarantine.csv",
 ): string {
   return `${API_URL}/api/exports/${processId}/${kind}`;
 }

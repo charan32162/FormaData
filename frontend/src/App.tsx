@@ -8,7 +8,8 @@ import {
   FileUp, HelpCircle, LayoutDashboard, LoaderCircle, LockKeyhole, Menu, Plus,
   RefreshCw, ShieldCheck, Sparkles, WandSparkles, X,
 } from "lucide-react";
-import { exampleCsvUrl, exportUrl, processCsv, suggestMappings, uploadCsv } from "./api";
+import { WorkbookPicker, ExportPicker, inspectBook, type Book } from "./Formats";
+import { API_URL, exampleCsvUrl, exportUrl, processCsv, suggestMappings, uploadCsv } from "./api";
 import { DataTable } from "./components/DataTable";
 import type { DatasetProfile, Mapping, ProcessResult } from "./types";
 import "./mapping.css";
@@ -74,12 +75,23 @@ function App() {
     }
   }
 
-  async function handleFile(file?: File) {
+  const [book,setBook] = useState<Book>();
+  const [source,setSource] = useState("");
+  async function handleFile(file?: File, sheet?: string, header=1, commit=false) {
     if (!file) return;
     const ticket = invalidate();
     setIsLoading(true);
     try {
-      const uploaded = await uploadCsv(file);
+      setBook(undefined);
+      setProfile(null);
+      setSource(file.name+" · "+file.size.toLocaleString()+" bytes"+(sheet ? " · "+sheet+" · header "+header : ""));
+      const query = sheet ? "?"+new URLSearchParams({sheet,header:String(header)}) : "";
+      if (/\.xlsx$/i.test(file.name) && !commit) {
+        const info = await inspectBook(file,query);
+        if(ticket===generation.current) setBook({...info,file,header});
+        return;
+      }
+      const uploaded = await uploadCsv(file,query);
       if (ticket !== generation.current) return;
       setProfile(uploaded);
       setProvider("manual");
@@ -92,7 +104,7 @@ function App() {
       await requestSuggestions(uploaded);
     } catch (err) {
       if (ticket !== generation.current) return;
-      setError(err instanceof Error ? err.message : "The CSV could not be uploaded.");
+      setError(err instanceof Error ? err.message : "The file could not be uploaded.");
       if (fileInput.current) fileInput.current.value = "";
     } finally {
       if (ticket === generation.current) setIsLoading(false);
@@ -119,6 +131,8 @@ function App() {
   }
 
   function startOver() {
+    setBook(undefined);
+    setSource("");
     invalidate();
     setProfile(null);
     setMappings([]);
@@ -181,6 +195,8 @@ function App() {
           {view === "dashboard"
             ? <Dashboard result={result} onStart={() => { startOver(); setView("workflow"); }} />
             : <Workflow
+                intake={<>{source && <p className="phase-note">{source}</p>}
+                  {book && <WorkbookPicker book={book} choose={handleFile}/>}</>}
                 repairs={result && <RepairStudio key={result.process_id} result={result}
                   onResult={next => setResult(current => current?.process_id === result.process_id ? next : current)} />}
                 templates={profile && <TemplatePanel key={profile.upload_id} profile={profile} mappings={mappings}
@@ -216,7 +232,7 @@ function Dashboard({ onStart, result }: { onStart: () => void; result: ProcessRe
         <button className="button button-primary" onClick={onStart}><Plus size={17} />New data job</button>
       </div>
       <section className="hero-card">
-        <div className="hero-copy"><div className="hero-kicker"><Sparkles size={14} /> A smarter way to standardize</div><h2>Make messy data<br />make sense.</h2><p>Bring your CSVs in. Get clean, consistent data out—with a human in control at every step.</p><button className="button button-white" onClick={onStart}>Start a data job<ArrowRight size={16} /></button><div className="hero-assurance"><ShieldCheck size={14} /> Illustrative preview · Local suggestions by default.</div></div>
+        <div className="hero-copy"><div className="hero-kicker"><Sparkles size={14} /> A smarter way to standardize</div><h2>Make messy data<br />make sense.</h2><p>Bring your supplier files in. Get clean, consistent data out—with a human in control at every step.</p><button className="button button-white" onClick={onStart}>Start a data job<ArrowRight size={16} /></button><div className="hero-assurance"><ShieldCheck size={14} /> Illustrative preview · Local suggestions by default.</div></div>
         <div className="hero-visual" aria-hidden="true"><div className="orbit orbit-one"></div><div className="orbit orbit-two"></div><div className="visual-card messy-card"><div className="visual-card-head"><span className="mini-dot dot-coral"></span><span className="mini-dot dot-amber"></span><span className="mini-dot dot-mint"></span><span>vendor_upload.csv</span></div><div className="visual-row"><span>Item Desc.</span><span>Unit Cost</span><span>Avail.</span></div><div className="visual-row"><span>Desk Lamp</span><span>$1,200.00</span><span>008</span></div><div className="visual-row"><span>Side table</span><span>₹ 840</span><span>12</span></div><div className="visual-row dim-row"><span>Wall clock</span><span>1,050.00</span><span>—</span></div></div><div className="transform-arrow"><WandSparkles size={17} /></div><div className="visual-card clean-card"><div className="clean-head"><div className="clean-check"><Check size={12} /></div><span>Ready to use</span></div><div className="clean-row"><span>Product</span><strong>Desk Lamp</strong></div><div className="clean-row"><span>Price</span><strong>$1,200.00</strong></div><div className="clean-row"><span>Stock</span><strong>8 units</strong></div><div className="clean-row"><span>Status</span><span className="clean-status">Validated</span></div></div><div className="floating-badge"><div className="badge-icon"><BadgeCheck size={17} /></div><div><strong>Human approved</strong><span>Mapping reviewed</span></div></div></div>
         <div className="hero-decoration decoration-one"></div><div className="hero-decoration decoration-two"></div>
       </section>
@@ -226,7 +242,7 @@ function Dashboard({ onStart, result }: { onStart: () => void; result: ProcessRe
         <Metric icon={<ClipboardCheck size={17} />} label="Rows validated" value={result?.processed_rows.toLocaleString() ?? "—"} note="Includes quarantined rows" tone="green" />
         <Metric icon={<BarChart3 size={17} />} label="Mapped completeness" value={result ? result.quality_score + "%" : "—"} note="Filled cells in mapped fields" tone="violet" />
       </div>
-      <section className="getting-started"><div className="getting-icon"><FileUp size={19} /></div><div className="getting-copy"><strong>Start a new import</strong><span>Drop in a CSV and FormaData will profile it, suggest a schema mapping, then let you review before anything changes.</span></div><button className="text-button" onClick={onStart}>Upload a file<ArrowRight size={15} /></button></section>
+      <section className="getting-started"><div className="getting-icon"><FileUp size={19} /></div><div className="getting-copy"><strong>Start a new import</strong><span>Drop in a file and FormaData will profile it, suggest a schema mapping, then let you review before anything changes.</span></div><button className="text-button" onClick={onStart}>Upload a file<ArrowRight size={15} /></button></section>
       <div className="principle-line"><span className="principle-mark"><ShieldCheck size={15} /></span><span><strong>AI suggests.</strong> Python executes. Validation verifies. <strong>You approve.</strong></span></div>
     </div>
   );
@@ -237,6 +253,7 @@ function Metric({ icon, label, value, note, tone }: { icon: ReactNode; label: st
 }
 
 interface WorkflowProps {
+  intake: ReactNode;
   repairs: ReactNode;
   templates: ReactNode;
   step: Step; profile: DatasetProfile | null; mappings: Mapping[]; result: ProcessResult | null;
@@ -258,7 +275,7 @@ function Workflow(props: WorkflowProps) {
   const stepIndex = step === "upload" ? 0 : step === "mapping" ? 1 : 2;
   return (
     <div className="workflow-page fade-in">
-      <div className="workflow-heading"><div><div className="eyebrow"><span className="eyebrow-dot"></span>DATA WORKSPACE</div><h1>{step === "upload" ? "Start a new data job" : step === "mapping" ? "Review your mapping" : "Your data, cleaned up."}</h1><p>{step === "upload" ? "Bring in a CSV and we’ll take it from there." : step === "mapping" ? "A quick human check keeps your data in good hands." : "Your standardized file is ready to preview and export."}</p></div>{profile && <button className="button button-quiet" onClick={startOver}><RefreshCw size={15} />Start over</button>}</div>
+      <div className="workflow-heading"><div><div className="eyebrow"><span className="eyebrow-dot"></span>DATA WORKSPACE</div><h1>{step === "upload" ? "Start a new data job" : step === "mapping" ? "Review your mapping" : "Your data, cleaned up."}</h1><p>{step === "upload" ? "Choose a CSV, XLSX workbook or JSON array." : step === "mapping" ? "A quick human check keeps your data in good hands." : "Your standardized file is ready to preview and export."}</p></div>{profile && <button className="button button-quiet" onClick={startOver}><RefreshCw size={15} />Start over</button>}</div>
       <div className="stepper">
         {[["upload", "Upload & profile"], ["mapping", "Review mapping"], ["results", "Clean & validate"]].map(([key, label], index) => (
           <button className={`stepper-item ${stepIndex === index ? "step-current" : stepIndex > index ? "step-done" : ""}`} key={key} disabled={(index === 1 && !profile) || (index === 2 && !result)} onClick={() => { if (index === 0) setStep("upload"); else if (index === 1 && profile) setStep("mapping"); else if (index === 2 && result) setStep("results"); }}>
@@ -268,6 +285,7 @@ function Workflow(props: WorkflowProps) {
         <div className="stepper-progress"><div style={{ width: `${stepIndex * 50}%` }} /></div>
       </div>
       {error && <div className="alert alert-error"><CircleAlert size={17} /><span>{error}</span>{suggestionFailed && step === "mapping" && <button className="retry-button" onClick={retrySuggestions} disabled={isLoading}>{isLoading ? "Retrying…" : "Retry suggestions"}</button>}<button aria-label="Dismiss error" onClick={() => setError("")}><X size={15} /></button></div>}
+      {props.intake}
       {step === "upload" && <UploadStep {...{ profile, isLoading, dragging, setDragging, fileInput, handleFile }} />}
       <div hidden={step === "upload"}>{props.templates}</div>
       {step === "mapping" && profile && <MappingStep {...{ profile, mappings, isLoading, updateMapping, selectedSources, canProcess, runProcessing, provider, reviewed, setReviewed, requestRemote, pending }} />}
@@ -284,20 +302,21 @@ function UploadStep({ profile, isLoading, dragging, setDragging, fileInput, hand
       <div className="upload-main">
         {!profile ? <>
           <div className={`dropzone ${dragging ? "dropzone-active" : ""}`} onDragOver={(event) => { event.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={(event) => { event.preventDefault(); setDragging(false); handleFile(event.dataTransfer.files[0]); }} onClick={() => fileInput.current?.click()} role="button" tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); fileInput.current?.click(); } }}>
-            <input ref={fileInput} type="file" accept=".csv,text/csv" className="visually-hidden" onChange={(event) => handleFile(event.target.files?.[0])} />
+            <input ref={fileInput} type="file" accept=".csv,.xlsx,.json" className="visually-hidden" onChange={(event) => handleFile(event.target.files?.[0])} />
             <div className="upload-icon">{isLoading ? <LoaderCircle size={23} className="spin" /> : <FileUp size={23} />}</div>
-            <h2>{isLoading ? "Profiling your CSV…" : "Drop your CSV file here"}</h2><p>{isLoading ? "Checking columns and preparing a safe preview." : "or click to browse from your computer"}</p>
+            <h2>{isLoading ? "Profiling your file…" : "Drop your inventory file here"}</h2><p>{isLoading ? "Checking columns and preparing a safe preview." : "or click to browse from your computer"}</p>
             {!isLoading && <button className="button button-primary" type="button" onClick={(event) => { event.stopPropagation(); fileInput.current?.click(); }}><Plus size={16} />Choose a file</button>}
-            <div className="upload-limits"><span><CheckCircle2 size={13} />CSV files only</span><span><CheckCircle2 size={13} />Up to 10 MB</span><span><CheckCircle2 size={13} />Up to 100,000 rows</span></div>
+            <div className="upload-limits"><span><CheckCircle2 size={13} />CSV · XLSX · JSON</span><span><CheckCircle2 size={13} />Up to 10 MB</span><span><CheckCircle2 size={13} />Up to 100,000 rows</span></div>
           </div>
           <a className="sample-download" href={exampleCsvUrl()}><ArrowDownToLine size={14} />Download the sample supplier CSV</a>
+          <div className="rs-bar">{["xlsx","json"].map(ext=><a key={ext} className="sample-download" href={API_URL+"/api/examples/supplier."+ext}>Sample {ext.toUpperCase()}</a>)}</div>
           <div className="upload-security"><LockKeyhole size={15} /><span><strong>Remote AI disclosure.</strong> Matching starts locally. Remote suggestions require a separate request. Keep sensitive data local.</span></div>
         </> : <ProfileCard profile={profile} />}
       </div>
       <aside className="workflow-aside">
         <div className="aside-heading"><span className="aside-icon"><ClipboardCheck size={16} /></span><h3>What happens next</h3></div>
         <div className="aside-steps"><AsideStep number="01" title="Profile your file" body="We inspect the structure and show you a small preview." /><AsideStep number="02" title="Review the mapping" body="Get suggestions based on column names. You stay in control." /><AsideStep number="03" title="Clean & validate" body="Python applies predictable rules and flags anything unusual." /></div>
-        <div className="aside-note"><ShieldCheck size={15} /><span>Unmapped source columns are omitted from the standardized file. Keep the original CSV.</span></div>
+        <div className="aside-note"><ShieldCheck size={15} /><span>Unmapped source columns are omitted from the standardized file. Keep the original file.</span></div>
       </aside>
     </div>
   );
@@ -425,7 +444,7 @@ function MappingStep({ profile, mappings, isLoading, updateMapping, selectedSour
         </div>
         {!mappings.some(m => m.target_field === "name" && m.source_column) && <div className="inline-hint"><CircleAlert size={14} />Map a Product name column to continue. Other fields can stay unmapped.</div>}
       </section>
-      <aside className="mapping-side card"><div className="mapping-side-icon"><ShieldCheck size={19} /></div><h3>You’re in control</h3><p>FormaData will only clean the fields you map. Unmapped fields stay empty in the output.</p><div className="side-divider"></div><div className="side-list"><span><CheckCircle2 size={15} />No AI-generated code</span><span><CheckCircle2 size={15} />Deterministic Python rules</span><span><CheckCircle2 size={15} />Every row stays in the export</span></div><div className="side-file"><FileSpreadsheet size={15} /><span>{profile.filename}</span><span className="side-file-size">CSV</span></div></aside>
+      <aside className="mapping-side card"><div className="mapping-side-icon"><ShieldCheck size={19} /></div><h3>You’re in control</h3><p>FormaData will only clean the fields you map. Unmapped fields stay empty in the output.</p><div className="side-divider"></div><div className="side-list"><span><CheckCircle2 size={15} />No AI-generated code</span><span><CheckCircle2 size={15} />Deterministic Python rules</span><span><CheckCircle2 size={15} />Every row stays in the export</span></div><div className="side-file"><FileSpreadsheet size={15} /><span>{profile.filename}</span><span className="side-file-size">{profile.filename.split(".").pop()?.toUpperCase()}</span></div></aside>
     </div>
   );
 }
@@ -445,9 +464,9 @@ function ResultsStep({ result, profile, previewTab, setPreviewTab }: {
         </div>
       )}
       <div className="result-metrics"><ResultMetric label="Total rows" value={result.total_rows.toLocaleString()} icon={<FileSpreadsheet size={17} />} /><ResultMetric label="Accepted rows" value={result.accepted_rows.toLocaleString()} icon={<CheckCircle2 size={17} />} tone="green" /><ResultMetric label="Quarantined rows" value={result.quarantined_rows.toLocaleString()} icon={<CircleAlert size={17} />} tone={result.quarantined_rows ? "amber" : "green"} /><ResultMetric label="Missing mapped values" value={result.missing_values.toLocaleString()} icon={<CircleAlert size={17} />} tone={result.missing_values ? "amber" : "green"} /><ResultMetric label="Mapping coverage" value={`${Math.round(result.mapping_coverage * 100)}%`} icon={<BarChart3 size={17} />} tone="blue" /></div>
-      <section className="preview-card card"><div className="preview-header"><div><h2>Review your data</h2><p>All {result.total_rows.toLocaleString()} rows remain in the cleaned export; rejected source values are preserved in quarantine.</p></div><div className="export-actions"><a className="button button-outline" href={exportUrl(result.process_id, "validation.json")}><ArrowDownToLine size={15} />Validation report</a><a className="button button-primary" href={exportUrl(result.process_id, "cleaned.csv")}><ArrowDownToLine size={15} />Download cleaned CSV</a></div></div><div className="preview-tabs"><button className={previewTab === "cleaned" ? "preview-tab active" : "preview-tab"} onClick={() => setPreviewTab("cleaned")}>Cleaned data <span>{result.columns.length} fields</span></button><button className={previewTab === "original" ? "preview-tab active" : "preview-tab"} onClick={() => setPreviewTab("original")}>Original data <span>{profile.column_count} fields</span></button><span className="preview-row-count">Showing first {Math.min(8, result.total_rows)} of {result.total_rows.toLocaleString()}</span></div><DataTable rows={previewTab === "cleaned" ? result.cleaned_preview : result.original_preview} columns={previewTab === "cleaned" ? result.columns : profile.columns.map((column) => column.name)} issues={result.issues} /></section>
+      <section className="preview-card card"><div className="preview-header"><div><h2>Review your data</h2><p>All {result.total_rows.toLocaleString()} rows remain in the cleaned export; rejected source values are preserved in quarantine.</p></div><div className="export-actions"><a className="button button-outline" href={exportUrl(result.process_id, "validation.json")}><ArrowDownToLine size={15} />Validation report</a><ExportPicker id={result.process_id}/></div></div><div className="preview-tabs"><button className={previewTab === "cleaned" ? "preview-tab active" : "preview-tab"} onClick={() => setPreviewTab("cleaned")}>Cleaned data <span>{result.columns.length} fields</span></button><button className={previewTab === "original" ? "preview-tab active" : "preview-tab"} onClick={() => setPreviewTab("original")}>Original data <span>{profile.column_count} fields</span></button><span className="preview-row-count">Showing first {Math.min(8, result.total_rows)} of {result.total_rows.toLocaleString()}</span></div><DataTable rows={previewTab === "cleaned" ? result.cleaned_preview : result.original_preview} columns={previewTab === "cleaned" ? result.columns : profile.columns.map((column) => column.name)} issues={result.issues} /></section>
       {result.quarantine_count > 0 && <section className="issues-card card"><div className="issues-heading"><div><div className="card-overline"><CircleAlert size={14} />RECOVERABLE QUARANTINE</div><h2>{result.quarantine_count} rejected value{result.quarantine_count === 1 ? "" : "s"} preserved</h2><p>Original values are retained separately from the cleaned dataset.</p></div><div className="quarantine-downloads"><a className="button button-outline" href={exportUrl(result.process_id, "quarantine.csv")}><ArrowDownToLine size={15} />Quarantine CSV</a><a className="button button-outline" href={exportUrl(result.process_id, "quarantine.json")}>JSON</a></div></div><div className="issues-table-wrap"><table className="issues-table"><thead><tr><th>ROW</th><th>SOURCE</th><th>ORIGINAL VALUE</th><th>REASON</th><th>EXPLANATION</th></tr></thead><tbody>{result.quarantine.map((item, index) => <tr key={`${item.row_number}-${item.source_column}-${index}`}><td>#{item.row_number}</td><td>{item.source_column}</td><td>{item.raw_value ?? "(empty)"}</td><td><span className="issue-field">{item.reason_code}</span></td><td>{item.explanation}</td></tr>)}</tbody></table>{result.quarantine_count > result.quarantine.length && <div className="issues-truncated">Showing first {result.quarantine.length} quarantined values. Download the report for the full list.</div>}</div></section>}
-      <section className="issues-card card"><div className="issues-heading"><div><div className="card-overline"><ClipboardCheck size={14} />VALIDATION REPORT</div><h2>{result.issue_count ? `${result.issue_count} validation issue${result.issue_count === 1 ? "" : "s"} found` : "Everything looks good"}</h2><p>{result.invalid_rows ? "Review the rows below. They’re included in the CSV export so no data is silently discarded." : "Your mapped rows passed the required validation checks."}</p></div><span className={result.invalid_rows ? "issues-count" : "issues-count issues-ok"}>{result.invalid_rows ? `${result.invalid_rows} rows` : <><CheckCircle2 size={14} />No issues</>}</span></div>
+      <section className="issues-card card"><div className="issues-heading"><div><div className="card-overline"><ClipboardCheck size={14} />VALIDATION REPORT</div><h2>{result.issue_count ? `${result.issue_count} validation issue${result.issue_count === 1 ? "" : "s"} found` : "Everything looks good"}</h2><p>{result.invalid_rows ? "Review the rows below. They’re included in the export so no data is silently discarded." : "Your mapped rows passed the required validation checks."}</p></div><span className={result.invalid_rows ? "issues-count" : "issues-count issues-ok"}>{result.invalid_rows ? `${result.invalid_rows} rows` : <><CheckCircle2 size={14} />No issues</>}</span></div>
         {result.issues.length > 0 && <div className="issues-table-wrap"><table className="issues-table"><thead><tr><th>ROW</th><th>FIELD</th><th>WHAT TO CHECK</th></tr></thead><tbody>{result.issues.map((issue, index) => <tr key={`${issue.row_number}-${issue.field}-${index}`}><td>#{issue.row_number}</td><td><span className="issue-field">{issue.field.replaceAll("_", " ")}</span></td><td>{issue.message}</td></tr>)}</tbody></table>{result.issue_count > result.issues.length && <div className="issues-truncated">Showing first {result.issues.length} issues. Download the validation report for the full list.</div>}</div>}
       </section>
       <div className="export-scope-note"><ShieldCheck size={14} /><span>Export includes <strong>all rows</strong>, not just valid rows. Potential spreadsheet formulas are neutralized for safety.</span></div>
