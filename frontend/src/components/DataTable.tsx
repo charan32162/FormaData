@@ -18,7 +18,7 @@ export function DataTable({ rows, columns, issues }: Props) {
     return <div className="empty-table">Nothing to preview yet.</div>;
   }
   return (
-    <div className="table-scroll">
+    <div className="table-scroll" tabIndex={0} role="region" aria-label="Scrollable data preview">
       <table className="data-table">
         <thead><tr><th className="row-index">#</th>{keys.map((key) => <th key={key}>{key}</th>)}<th>Status</th></tr></thead>
         <tbody>
