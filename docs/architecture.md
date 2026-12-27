@@ -1,6 +1,6 @@
 # FormaData · local architecture
 
-Phase B1 depends on [Phase A](https://github.com/charan32162/FormaData/pull/2) at `e3112a5`. The application has two separate paths. Local CSV requests use temporary sessions. An internal metadata service accepts an explicit trusted owner for database operations. There is no HTTP route to supply an owner, list users, persist a session or read another user's records.
+Phase B1 depends on [Phase A](https://github.com/charan32162/FormaData/pull/2) at `e3112a5`. The application has two separate paths. Local processing requests use temporary sessions. An internal metadata service accepts an explicit trusted owner for database operations. There is no HTTP route to supply an owner, list users, persist a session or read another user's records.
 
 ```mermaid
 flowchart LR
@@ -33,14 +33,14 @@ flowchart LR
 
 The readiness route is the only current database-backed HTTP operation. Missing configuration leaves PostgreSQL disabled. An unavailable configured database or a revision mismatch returns 503. Readiness checks version and table presence. Integration tests separately check columns, indexes, relationships and constraints. See [database design](database-design.md) and [decisions](decisions.md).
 
-## Preserved Phase A workflow
+## Inventory workflow
 
 The React client talks to a single local FastAPI process. All transformations are fixed Python operations. Approval is an explicit assertion from the local reviewer.
 
 ```mermaid
 flowchart TD
-  UI[React + TypeScript] -->|CSV| U[FastAPI upload]
-  U --> R[Strict CSV reader in thread pool]
+  UI[React + TypeScript] -->|CSV, XLSX or JSON| U[FastAPI upload]
+  U --> R[Format adapter in thread pool]
   R --> F[DataFrame of original strings]
   F --> P[Profile once]
   P --> S[(Upload session with frame and profile)]
@@ -53,8 +53,12 @@ flowchart TD
   S --> D
   D --> T[Deterministic cleaning and validation]
   T --> O[(Processed result session)]
-  O --> E[Cleaned CSV and validation JSON]
+  O --> E[CSV, XLSX, JSON and validation report]
   O --> Q[Quarantine CSV and JSON]
+  O --> Z[Read-only evidence tools]
+  Z --> J[Version-bound assistant panel]
+  Q --> X[Draft overlays and preview]
+  X -->|human confirmation| T
   E --> UI
   Q --> UI
 ```
@@ -85,6 +89,6 @@ Cleaning reads each row with precomputed source positions and bounded caches for
 
 `total_rows = processed_rows = exported_rows = accepted_rows + quarantined_rows`
 
-Row numbers are one-based parsed record ordinals. A row can have several rejected cells and counts once as quarantined. The standardized CSV retains every parsed record. It contains the five target fields plus derived currency. Raw rejections are retained separately. Mapping coverage uses five possible targets. Completeness counts nonmissing mapped target cells. Currency warnings are separately visible and do not imply currency conversion.
+Row numbers are one-based parsed record ordinals. A row can have several rejected cells and counts once as quarantined. The standardized output retains every parsed record. It contains the five target fields plus derived currency. Raw rejections are retained separately. Mapping coverage uses five possible targets. Completeness counts nonmissing mapped target cells. Currency warnings are separately visible and do not imply currency conversion.
 
-Results use the same issue rows for both preview tabs. The first eight rows and up to 200 issues and rejected cells appear inline. The CSV writer formats rows directly into an in-memory buffer without copying the frame. Full reports are assembled in memory. See [the API changes](api-phase-a.md), [benchmark evidence](benchmarks.md) and [security notes](security.md).
+Results use the same issue rows for both preview tabs. The first eight rows and up to 200 issues and rejected cells appear inline. The CSV writer formats rows directly into an in-memory buffer without copying the frame. Full reports are assembled in memory. See [API usage](api.md), [benchmark evidence](verification.md) and [security notes](security.md).

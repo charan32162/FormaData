@@ -1,5 +1,9 @@
 # Development progress
 
+## Portfolio checklist
+
+See the [final development log](docs/final-development-progress.md), [gallery](docs/gallery.md) and [current verification](docs/verification.md). Earlier milestones and counts below describe their original checkpoints.
+
 ## Integration checkpoint
 
 The cumulative feature history is Phase A `e3112a5`, PostgreSQL B1 `d08ce41`, smart mapping `b39c8fc`, templates `fd4cf10` and Repair Studio `52e50e5`. Local verification passed 213 tests including two integration regressions for upload eviction and reapplying a template after correction. The Repair Studio diff contains 27 files, 12 modified and 15 new. The sections below record earlier milestones.
