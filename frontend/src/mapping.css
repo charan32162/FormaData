@@ -94,3 +94,15 @@
   .mapping-card-head, .candidate, .mapping-actions { flex-wrap: wrap; }
   .mapping-card { min-width: 0; }
 }
+
+.templates { padding: 17px 20px; margin-bottom: 16px; font-size: 13px; color: #314a53; overflow-wrap: anywhere; }
+.templates p { margin: 6px 0; line-height: 1.5; }
+.template-tools { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 12px 0; }
+.templates :is(input,button,select) { border: 1px solid #cadaD8; background: white; color: #175e55;
+  border-radius: 6px; padding: 9px; font: inherit; max-width: 100%; }
+.template-tools label { min-width: 0; }
+.templates button, .templates summary { font-weight: 600; color: #136358; cursor: pointer; }
+.templates button:hover { background: #eff9f7; }
+.templates button:disabled { opacity: .5; }
+.templates [role=status]:not(:empty) { margin-top: 12px; padding: 12px; background: #eef7f5; border-radius: 8px; }
+.templates .drift b { color: #884e14; }

@@ -1,3 +1,4 @@
+import { TemplatePanel } from "./TemplatePanel";
 import { useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 import {
@@ -179,6 +180,14 @@ function App() {
           {view === "dashboard"
             ? <Dashboard result={result} onStart={() => { startOver(); setView("workflow"); }} />
             : <Workflow
+                templates={profile && <TemplatePanel key={profile.upload_id} profile={profile} mappings={mappings}
+                  busy={isLoading} complete={Boolean(result)} apply={next => {
+                    invalidate();
+                    setSuggestionFailed(false);
+                    setMappings(next);
+                    setProvider("manual");
+                    setStep("mapping");
+                  }} />}
                 step={step} profile={profile} mappings={mappings} result={result}
                 isLoading={isLoading} error={error} dragging={dragging}
                 setDragging={setDragging} fileInput={fileInput} setStep={setStep}
@@ -225,6 +234,7 @@ function Metric({ icon, label, value, note, tone }: { icon: ReactNode; label: st
 }
 
 interface WorkflowProps {
+  templates: ReactNode;
   step: Step; profile: DatasetProfile | null; mappings: Mapping[]; result: ProcessResult | null;
   isLoading: boolean; error: string; dragging: boolean; setDragging: (value: boolean) => void;
   fileInput: RefObject<HTMLInputElement>; setStep: (step: Step) => void;
@@ -255,6 +265,7 @@ function Workflow(props: WorkflowProps) {
       </div>
       {error && <div className="alert alert-error"><CircleAlert size={17} /><span>{error}</span>{suggestionFailed && step === "mapping" && <button className="retry-button" onClick={retrySuggestions} disabled={isLoading}>{isLoading ? "Retrying…" : "Retry suggestions"}</button>}<button aria-label="Dismiss error" onClick={() => setError("")}><X size={15} /></button></div>}
       {step === "upload" && <UploadStep {...{ profile, isLoading, dragging, setDragging, fileInput, handleFile }} />}
+      <div hidden={step === "upload"}>{props.templates}</div>
       {step === "mapping" && profile && <MappingStep {...{ profile, mappings, isLoading, updateMapping, selectedSources, canProcess, runProcessing, provider, reviewed, setReviewed, requestRemote, pending }} />}
       {step === "results" && result && profile && <ResultsStep {...{ result, profile, previewTab, setPreviewTab }} />}
       <div className="workflow-footnote"><ShieldCheck size={14} /><span>Temporary local workspace · Sessions may expire or be evicted. Keep your original file.</span></div>

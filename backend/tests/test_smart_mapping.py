@@ -38,3 +38,11 @@ def test_type_hint_and_fuzzy():
 def test_competing_roles_require_manual_selection():
     fields = rank("Stock Price")
     assert all(fields[k].status == "needs_review" and not fields[k].source_column for k in ("stock", "price"))
+
+
+def test_duplicate_headers_are_explicit_after_disambiguation():
+    from app.services.csv_service import parse_csv
+    assert parse_csv(b"Product,Product_2\nA,B", "file.csv", 10, 10).duplicate_headers == []
+    assert parse_csv(b"Product, Product ,Price\nA,B,3", "file.csv", 10, 10).duplicate_headers == [
+        "Product", "Product_2"
+    ]
