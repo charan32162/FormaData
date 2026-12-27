@@ -224,7 +224,8 @@ def _clean_price(raw: str | None, header_units: set[str], companion: str) -> tup
     return cleaned, reason, explanation, unit
 
 
-def process_frame(frame: pd.DataFrame, mappings: list[ApprovedMapping]) -> ProcessedSession:
+def process_frame(frame: pd.DataFrame, mappings: list[ApprovedMapping],
+                  edits: dict[int, dict[str, str]] | None = None) -> ProcessedSession:
     mapped = {
         mapping.target_field: mapping.source_column
         for mapping in mappings
@@ -245,6 +246,10 @@ def process_frame(frame: pd.DataFrame, mappings: list[ApprovedMapping]) -> Proce
     }
     invalid_row_numbers: set[int] = set()
     for row_number, values in enumerate(frame.itertuples(index=False, name=None), start=1):
+        if edits and row_number in edits:
+            values = list(values)
+            for column, replacement in edits[row_number].items():
+                values[frame.columns.get_loc(column)] = replacement
         currency = None
         for field in TARGET_FIELDS:
             source = mapped.get(field)

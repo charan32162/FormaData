@@ -7,7 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 
-from app.api import exports, readiness
+from app.api import exports, readiness, repairs
 from app.config import get_settings
 from app.schemas import DatasetProfile, MappingColumn, MappingRecommendations, MappingRequest, ProcessRequest, ProcessResponse
 from app.services import workflow
@@ -32,6 +32,7 @@ DEMO_CSV = Path(__file__).resolve().parents[2] / "demo" / "product_inventory_mes
 app = FastAPI(title=settings.app_name, version="0.2.0")
 app.include_router(readiness.router)
 app.include_router(exports.router)
+app.include_router(repairs.router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.allowed_origins,

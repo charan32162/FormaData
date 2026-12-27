@@ -3,6 +3,7 @@ name: CI
 on:
   push:
   pull_request:
+    types: [opened, synchronize, reopened, edited, ready_for_review]
 
 permissions:
   contents: read
@@ -28,6 +29,11 @@ jobs:
       - name: Verify all offline golden fixtures
         run: python backend/eval/run_eval.py --provider mock --suite all
 
+      - name: Report held-out mapping outcomes
+        run: python backend/eval/compare_mapping.py
+        env:
+          PYTHONPATH: backend
+
   frontend:
     runs-on: ubuntu-24.04
     defaults:
@@ -41,6 +47,7 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+      - run: npm run test:unit
       - name: Check TypeScript including browser tests
         run: npx --no-install tsc -b --force
       - run: npm run build

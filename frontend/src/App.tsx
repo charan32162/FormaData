@@ -1,3 +1,4 @@
+import { RepairStudio } from "./RepairStudio";
 import { TemplatePanel } from "./TemplatePanel";
 import { useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
@@ -180,6 +181,8 @@ function App() {
           {view === "dashboard"
             ? <Dashboard result={result} onStart={() => { startOver(); setView("workflow"); }} />
             : <Workflow
+                repairs={result && <RepairStudio key={result.process_id} result={result}
+                  onResult={next => setResult(current => current?.process_id === result.process_id ? next : current)} />}
                 templates={profile && <TemplatePanel key={profile.upload_id} profile={profile} mappings={mappings}
                   busy={isLoading} complete={Boolean(result)} apply={next => {
                     invalidate();
@@ -234,6 +237,7 @@ function Metric({ icon, label, value, note, tone }: { icon: ReactNode; label: st
 }
 
 interface WorkflowProps {
+  repairs: ReactNode;
   templates: ReactNode;
   step: Step; profile: DatasetProfile | null; mappings: Mapping[]; result: ProcessResult | null;
   isLoading: boolean; error: string; dragging: boolean; setDragging: (value: boolean) => void;
@@ -267,6 +271,7 @@ function Workflow(props: WorkflowProps) {
       {step === "upload" && <UploadStep {...{ profile, isLoading, dragging, setDragging, fileInput, handleFile }} />}
       <div hidden={step === "upload"}>{props.templates}</div>
       {step === "mapping" && profile && <MappingStep {...{ profile, mappings, isLoading, updateMapping, selectedSources, canProcess, runProcessing, provider, reviewed, setReviewed, requestRemote, pending }} />}
+      {step === "results" && props.repairs}
       {step === "results" && result && profile && <ResultsStep {...{ result, profile, previewTab, setPreviewTab }} />}
       <div className="workflow-footnote"><ShieldCheck size={14} /><span>Temporary local workspace · Sessions may expire or be evicted. Keep your original file.</span></div>
     </div>

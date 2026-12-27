@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "test:unit": "playwright test -c playwright.unit.config.ts",
     "dev": "vite",
     "test:e2e": "playwright test",
     "build": "tsc -b && vite build",

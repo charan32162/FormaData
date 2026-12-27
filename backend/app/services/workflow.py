@@ -50,7 +50,12 @@ def process_dataset(dataset: DatasetSession, request: ProcessRequest) -> Complet
         raise InvalidPlan("The approved mapping belongs to a different upload.")
     validate_plan(request, set(dataset.frame.columns))
     result = process_frame(dataset.frame, request.mappings)
+    result.plan = request.model_copy(deep=True)
     process_id = store.add_processed(result)
+    return CompletedRun(plan=result.plan, response=describe(process_id, result, dataset))
+
+
+def describe(process_id, result, dataset: DatasetSession) -> ProcessResponse:
     original_preview = dataset.profile.preview
     cleaned_preview = []
     for row in result.cleaned.head(8).to_dict(orient="records"):
@@ -79,4 +84,4 @@ def process_dataset(dataset: DatasetSession, request: ProcessRequest) -> Complet
         columns=list(result.cleaned.columns),
         currency_warnings=result.report["currency_warnings"],
     )
-    return CompletedRun(plan=request.model_copy(deep=True), response=response)
+    return response

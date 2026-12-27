@@ -1,5 +1,7 @@
 # FormaData
 
+[Data Repair Studio](docs/repair-studio.md) · Upload the [sample inventory](demo/repair-studio.csv), approve mappings, preview corrections and restore earlier versions. Run `npm run test:unit` from `frontend` for draft tests.
+
 [Reusable mapping templates and three-week schema drift demo](docs/templates.md)
 
 [Explainable mapping, score rules and frozen comparison](docs/smart-mapping.md) · Expand alternatives during mapping review to choose among competing columns.
