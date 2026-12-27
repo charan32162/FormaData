@@ -224,6 +224,7 @@ frontend/.env.local
 *.csv
 !demo/*.csv
 !backend/eval/golden/*.csv
+!backend/eval/assistant/inventory.csv
 
 # PyPI configuration file
 .pypirc

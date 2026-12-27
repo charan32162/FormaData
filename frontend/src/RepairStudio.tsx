@@ -83,7 +83,7 @@ export function RepairStudio({ result, onResult }: { result: ProcessResult; onRe
   }
 
   if (!total && versions.length === 1) return <p>Data Repair Studio · No quarantined cells</p>;
-  return <section className="repair-studio" aria-label="Data Repair Studio">
+  return <section id="repairs" className="repair-studio" aria-label="Data Repair Studio">
     <div className="rs-bar"><h2>Data Repair Studio</h2><strong>Version {versions.findIndex(v => v.id === result.process_id)+1 || "…"}</strong></div>
     <div className="rs-stats">
       <span>Total issues<b>{total}</b></span><span>Resolved<b>{total-result.quarantine_count}</b></span>

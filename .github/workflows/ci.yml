@@ -29,6 +29,10 @@ jobs:
       - name: Verify all offline golden fixtures
         run: python backend/eval/run_eval.py --provider mock --suite all
 
+      - name: Check frozen assistant evidence and mocked provider fallback
+        run: python backend/eval/assistant_eval.py
+        env:
+          PYTHONPATH: backend
       - name: Report held-out mapping outcomes
         run: python backend/eval/compare_mapping.py
         env:

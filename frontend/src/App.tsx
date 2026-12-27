@@ -1,3 +1,4 @@
+import { Assistant } from "./Assistant";
 import { RepairStudio } from "./RepairStudio";
 import { TemplatePanel } from "./TemplatePanel";
 import { useRef, useState } from "react";
@@ -275,7 +276,7 @@ function Workflow(props: WorkflowProps) {
   const stepIndex = step === "upload" ? 0 : step === "mapping" ? 1 : 2;
   return (
     <div className="workflow-page fade-in">
-      <div className="workflow-heading"><div><div className="eyebrow"><span className="eyebrow-dot"></span>DATA WORKSPACE</div><h1>{step === "upload" ? "Start a new data job" : step === "mapping" ? "Review your mapping" : "Your data, cleaned up."}</h1><p>{step === "upload" ? "Choose a CSV, XLSX workbook or JSON array." : step === "mapping" ? "A quick human check keeps your data in good hands." : "Your standardized file is ready to preview and export."}</p></div>{profile && <button className="button button-quiet" onClick={startOver}><RefreshCw size={15} />Start over</button>}</div>
+      <div className="workflow-heading"><div><div className="eyebrow"><span className="eyebrow-dot"></span>DATA WORKSPACE</div><h1>{step === "upload" ? "Start a new data job" : step === "mapping" ? "Review your mapping" : "Your data, cleaned up."}</h1><p>{step === "upload" ? "Choose CSV, XLSX or JSON. The assistant becomes available after validation." : step === "mapping" ? "A quick human check keeps your data in good hands." : "Your standardized file is ready to preview and export."}</p></div>{profile && <button className="button button-quiet" onClick={startOver}><RefreshCw size={15} />Start over</button>}</div>
       <div className="stepper">
         {[["upload", "Upload & profile"], ["mapping", "Review mapping"], ["results", "Clean & validate"]].map(([key, label], index) => (
           <button className={`stepper-item ${stepIndex === index ? "step-current" : stepIndex > index ? "step-done" : ""}`} key={key} disabled={(index === 1 && !profile) || (index === 2 && !result)} onClick={() => { if (index === 0) setStep("upload"); else if (index === 1 && profile) setStep("mapping"); else if (index === 2 && result) setStep("results"); }}>
@@ -289,6 +290,7 @@ function Workflow(props: WorkflowProps) {
       {step === "upload" && <UploadStep {...{ profile, isLoading, dragging, setDragging, fileInput, handleFile }} />}
       <div hidden={step === "upload"}>{props.templates}</div>
       {step === "mapping" && profile && <MappingStep {...{ profile, mappings, isLoading, updateMapping, selectedSources, canProcess, runProcessing, provider, reviewed, setReviewed, requestRemote, pending }} />}
+      {step === "results" && result && profile && <Assistant key={"assistant-"+result.process_id} result={result} profile={profile} review={()=>setStep("mapping")}/>}
       {step === "results" && props.repairs}
       {step === "results" && result && profile && <ResultsStep {...{ result, profile, previewTab, setPreviewTab }} />}
       <div className="workflow-footnote"><ShieldCheck size={14} /><span>Temporary local workspace · Sessions may expire or be evicted. Keep your original file.</span></div>
@@ -456,7 +458,7 @@ function ResultsStep({ result, profile, previewTab, setPreviewTab }: {
   setPreviewTab: (tab: "cleaned" | "original") => void;
 }) {
   return (
-    <div className="results-page">
+    <div id="downloads" className="results-page">
       <div className="results-success"><div className="success-check"><Check size={19} /></div><div><strong>Cleaning complete</strong><span>{profile.filename} was processed with deterministic Python rules.</span></div><span className="score-pill"><Sparkles size={13} />{result.quality_score}% mapped completeness</span></div>
       {result.currency_warnings.length > 0 && (
         <div className="phase-note currency-review" role="status">
