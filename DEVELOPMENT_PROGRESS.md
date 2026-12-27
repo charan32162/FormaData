@@ -1,5 +1,11 @@
 # Development progress
 
+## Interactive Data Repair Studio · local verification
+
+The template checkpoint `fd4cf10` follows smart mapping `b39c8fc`. The local repair branch adds paginated evidence, manual and suggested drafts, deterministic previews, approved versions, restore and audit exports. Repairs stay in the temporary session store. PostgreSQL persistence is unchanged.
+
+[Design, API, screenshots, measurements and demo](docs/repair-studio.md). The reducer suite runs with `npm run test:unit` in the frontend CI job. Local offline evaluation matched all 45 golden mappings and 120 output cells. The held-out suite retained five regional terminology misses out of 40 decisions and zero incorrect automatic mappings.
+
 ## Phase B1 · local database foundation
 
 Based on [Phase A PR #2](https://github.com/charan32162/FormaData/pull/2) at `e3112a51a841d06508415f92da32370b23748ece`. Phase A passed both CI runs and was marked ready for review without merging. The B1 branch descends directly from that commit.

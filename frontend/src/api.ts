@@ -1,12 +1,12 @@
 import type { DatasetProfile, Mapping, ProcessResult } from "./types";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
+export const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8000";
 
 export function exampleCsvUrl(): string {
   return `${API_URL}/api/examples/supplier.csv`;
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`${API_URL}${path}`, init);
