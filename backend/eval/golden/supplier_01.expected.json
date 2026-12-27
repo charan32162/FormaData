@@ -7,11 +7,27 @@
     "stock": "Quantity",
     "date": "Invoice Date"
   },
-  "representative_row": {
-    "name": "Blue Mug",
-    "sku": "VM-1001",
-    "price": "1200.50",
-    "stock": 12,
-    "date": "2024-01-15"
-  }
+  "rows": [
+    {
+      "name": "Blue Mug",
+      "sku": "VM-1001",
+      "price": "1200.50",
+      "stock": 12,
+      "date": "2024-01-15",
+      "currency": "$"
+    },
+    {
+      "name": "Desk Lamp",
+      "sku": "VM-1002",
+      "price": "48.25",
+      "stock": 4,
+      "date": "2024-01-16",
+      "currency": "$"
+    }
+  ],
+  "needs_review": [],
+  "quarantine": [],
+  "currency_warnings": [
+    "AMBIGUOUS_CURRENCY"
+  ]
 }

@@ -1,32 +1,13 @@
-# Security and privacy notes
+# Security and privacy · local Phase A
 
-This document describes implemented controls and known gaps for the FormaData MVP. It is not a penetration-test report or a production security certification.
+Use only on a trusted machine with a single local user. Bind the API and frontend to loopback. The service has no authentication, authorization or tenant isolation. A session ID is sufficient to retrieve corresponding results. CORS limits browser origins and provides no owner checks. Public deployment is outside Phase A.
 
-## Implemented controls
+## Controls and residual risks
 
-- Uploads are read only up to the configured 10 MiB cap plus one byte, checked for a `.csv` extension, bounded to 100,000 rows and 100 columns, and limited to 255 printable filename characters. CSV record widths, quoting, encoding, and headers are checked before profiling.
-- Uploaded filenames are sanitized and are not used to construct filesystem paths.
-- CSV values are parsed as data; no shell, Python expression, or generated transformation code is executed.
-- Mapping output is parsed through Pydantic models and checked against known targets/sources, unique assignments, and field-specific deterministic operations. Provider retries for repair are bounded to one.
-- Provider prompts delimit metadata as untrusted input and heuristically mask email, phone-like, and some ID-like sample strings. Only column names, inferred types, and up to three short samples per column are sent to a configured remote provider—not the uploaded file or complete rows.
-- API keys remain server-side and are not included in mapping responses or application log messages. Provider diagnostics log exception types, not raw request/response contents.
-- Request validation errors return a stable generic 422 detail without echoing submitted data. Provider errors return actionable generic 502 responses.
-- Exported strings beginning with spreadsheet formula markers after leading whitespace/control characters are prefixed to mitigate CSV formula injection. Both cleaned data and quarantine CSV pass through this safeguard.
-- The API has configured CORS origins, and process-local state is bounded with TTL cleanup.
-
-## Residual risks and deployment requirements
-
-- Sample masking is pattern-based and is not anonymization. It can miss PII, and column names or unmasked examples still leave the machine when remote AI is enabled. Use mock mode for sensitive files unless provider processing is explicitly acceptable.
-- The app has no authentication, authorization, tenant isolation, CSRF strategy, per-IP rate limiting, durable audit logging, or user-level deletion controls. Do not expose it directly to the public internet.
-- The default API has no reverse-proxy body-size limit, request timeout policy, TLS termination, WAF, monitoring, or alerting. Configure body limits and timeouts at the proxy/server boundary as well as application limits.
-- In-memory upload and result data are lost at restart, do not span multiple workers, and expire after 30 minutes. Do not use this as a durable record or multi-user service.
-- Formula neutralization is consumer-dependent and can change how a leading apostrophe is displayed. Verify exports in the intended spreadsheet software.
-- Dependency ranges are bounded in `backend/requirements.txt` and frontend lockfile; this work did not run a dedicated dependency vulnerability scanner.
-- No production deployment, external penetration test, browser automation, or real-provider evaluation was performed.
-
-## Safe operating configuration
-
-- Keep `AI_PROVIDER=mock` for development and tests. Set provider keys only in the backend environment, never in the frontend or source control.
-- Restrict `CORS_ORIGINS` to the exact frontend origin in deployed environments.
-- Apply request-body and connection/read timeouts at the reverse proxy or hosting platform.
-- Add authentication, user isolation, durable storage/retention, monitoring, backups, rate limiting, and incident response before handling customer data.
+- CSV-only intake sanitizes filenames, checks content and record structure, and defaults to 10 MiB, 100,000 rows and 100 columns. The original filename never determines a storage path. Multipart handling precedes the application cap and can spool to temporary disk. Current limits do not guarantee a maximum process working set.
+- Parsed frames, profiles and results are process-local. Ten uploads and ten results can be retained. Expiration defaults to 30 minutes per entry and cleanup occurs on later store operations. A result containing raw rejected values can outlive the upload. Start over clears the current UI. It does not revoke copied download links or guarantee erasure at a deadline. Keep exported files private.
+- Matching starts locally. A configured remote adapter requires a separate per-request affirmative choice. Remote prompts include unmasked column names, inferred types and up to three nonblank sample strings per column truncated to 120 characters and heuristically masked. Samples can disclose entire row contents, especially for small files. Masking may miss sensitive text. Avoid remote matching for sensitive inputs.
+- Provider metadata is delimited and escaped as untrusted data. Prompt instructions alone cannot prevent misleading suggestions. Application checks restrict target fields, source membership, operations and duplicate assignments. Invalid replies get at most one repair. Manual choice remains possible. No provider-generated code runs. A local API caller can assert approval directly, so this is not an authenticated audit trail.
+- Keep keys only in backend environment configuration. Request-model validation returns a generic 422. Provider errors log exception class rather than prompt or upstream body. Treat URLs, raw rejected cells, previews and report files as sensitive. The local evaluation is mock by default. Do not use real-provider mode unless intentionally sharing the fixture samples.
+- Cleaned and quarantine CSV strings starting with formula markers after whitespace or control characters receive an apostrophe. This can change their display and is consumer-dependent. Download quarantine JSON for exact rejected originals. Numeric CSV columns require text import in spreadsheet tools that coerce large values.
+- Before shared use, add user isolation, deletion controls, request and rate limits, operational monitoring, encrypted storage and appropriate recovery procedures. No public-service security verification, penetration testing or external provider evaluation is claimed.

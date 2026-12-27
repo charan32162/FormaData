@@ -8,6 +8,8 @@ export interface ColumnProfile {
 }
 
 export interface DatasetProfile {
+  remote_available: boolean;
+  skipped_blank_records: number;
   upload_id: string;
   filename: string;
   row_count: number;
@@ -18,6 +20,7 @@ export interface DatasetProfile {
 }
 
 export interface Mapping {
+  currency_column?: string;
   target_field: string;
   source_column: string | null;
   confidence: number;
@@ -55,7 +58,8 @@ export interface ProcessResult {
   issues: { row_number: number; field: string; message: string }[];
   quarantine: QuarantineEntry[];
   original_preview: JsonRow[];
-  cleaned_preview: JsonRow[];
+  cleaned_preview: Record<string, string | null>[];
+  currency_warnings: string[];
   columns: string[];
   export_scope: "all_rows";
 }

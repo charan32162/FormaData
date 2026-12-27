@@ -111,14 +111,14 @@ def test_transformations_and_validation():
     result = process_frame(
         frame,
         [
-            ApprovedMapping(target_field="name", source_column="Product"),
-            ApprovedMapping(target_field="price", source_column="Cost"),
-            ApprovedMapping(target_field="stock", source_column="Qty"),
-            ApprovedMapping(target_field="date", source_column="Created"),
+            ApprovedMapping(approved=True, target_field="name", source_column="Product"),
+            ApprovedMapping(approved=True, target_field="price", source_column="Cost"),
+            ApprovedMapping(approved=True, target_field="stock", source_column="Qty"),
+            ApprovedMapping(approved=True, target_field="date", source_column="Created"),
         ],
     )
     assert result.cleaned.iloc[0].to_dict() == {
-        "name": "Mug", "sku": None, "price": 1200.0, "stock": 4, "date": "2024-01-03"
+        "name": "Mug", "sku": None, "price": 1200.0, "stock": 4, "date": "2024-01-03", "currency": "$"
     }
     assert result.report["valid_rows"] == 1
     assert result.report["invalid_rows"] == 1
@@ -139,8 +139,8 @@ def test_process_api_and_safe_export():
         json={
             "upload_id": upload["upload_id"],
             "mappings": [
-                {"target_field": "name", "source_column": "Product"},
-                {"target_field": "price", "source_column": "Price"},
+                {"target_field": "name", "source_column": "Product", "approved": True},
+                {"target_field": "price", "source_column": "Price", "approved": True},
             ],
         },
     )
@@ -198,7 +198,7 @@ def test_mock_suggestions_complete_end_to_end_workflow():
         json={
             "upload_id": upload["upload_id"],
             "mappings": [
-                {"target_field": item["target_field"], "source_column": item["source_column"]}
+                {"target_field": item["target_field"], "source_column": item["source_column"], "approved": True}
                 for item in suggestions
             ],
         },
@@ -214,8 +214,9 @@ def test_mock_suggestions_complete_end_to_end_workflow():
     assert result["cleaned_preview"][0] == {
         "name": "Desk Lamp",
         "sku": "DL-01",
-        "price": 1200.0,
-        "stock": 8,
+        "price": "1200.00",
+        "stock": "8",
+        "currency": "$",
         "date": "2024-01-03",
     }
     cleaned_csv = client.get(f"/api/exports/{result['process_id']}/cleaned.csv")

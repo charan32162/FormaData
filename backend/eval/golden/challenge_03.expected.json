@@ -1,0 +1,65 @@
+{
+  "name": "challenge_03",
+  "mapping": {
+    "name": "Item Description",
+    "sku": "Part Number",
+    "price": "Cost USD",
+    "stock": "Qty",
+    "date": "Updated"
+  },
+  "rows": [
+    {
+      "name": "Lamp",
+      "sku": "L-7",
+      "price": null,
+      "stock": 1,
+      "date": null,
+      "currency": null
+    },
+    {
+      "name": null,
+      "sku": "L-8",
+      "price": "19.95",
+      "stock": null,
+      "date": null,
+      "currency": "USD"
+    },
+    {
+      "name": "Tool",
+      "sku": "L-9",
+      "price": "9007199254740993.25",
+      "stock": 0,
+      "date": "2024-02-29",
+      "currency": "USD"
+    }
+  ],
+  "needs_review": [],
+  "quarantine": [
+    [
+      1,
+      "price",
+      "CURRENCY_CONFLICT"
+    ],
+    [
+      1,
+      "date",
+      "AMBIGUOUS_DATE"
+    ],
+    [
+      2,
+      "name",
+      "MISSING_REQUIRED_VALUE"
+    ],
+    [
+      2,
+      "stock",
+      "VALIDATION_FAILED"
+    ],
+    [
+      2,
+      "date",
+      "INVALID_DATE"
+    ]
+  ],
+  "currency_warnings": []
+}

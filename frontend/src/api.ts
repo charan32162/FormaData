@@ -27,11 +27,11 @@ export async function uploadCsv(file: File): Promise<DatasetProfile> {
   return request<DatasetProfile>("/api/uploads", { method: "POST", body: form });
 }
 
-export async function suggestMappings(uploadId: string): Promise<{ mappings: Mapping[]; provider: string; note: string }> {
+export async function suggestMappings(uploadId: string, allowRemote = false): Promise<{ mappings: Mapping[]; provider: string; note: string }> {
   return request("/api/mappings/suggest", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ upload_id: uploadId }),
+    body: JSON.stringify({ upload_id: uploadId, allow_remote: allowRemote }),
   });
 }
 
@@ -41,9 +41,10 @@ export async function processCsv(uploadId: string, mappings: Mapping[]): Promise
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       upload_id: uploadId,
-      mappings: mappings.map(({ target_field, source_column }) => ({
+      mappings: mappings.filter((m) => m.source_column).map(({ target_field, source_column, currency_column }) => ({
         target_field,
-        source_column: source_column || null,
+        source_column,
+        currency_column,
         approved: true,
       })),
     }),

@@ -17,11 +17,14 @@ TARGET_FIELDS = {
 }
 
 ALIASES = {
-    "name": ("product", "item", "name", "description", "title"),
-    "sku": ("sku", "barcode", "item code", "product code", "part number", "product no", "item no"),
+    "name": ("product name", "item name", "product title", "item description", "name", "description", "title"),
+    "sku": (
+        "sku", "barcode", "item code", "product code", "part number", "product no",
+        "item no", "product id", "item id", "product number", "item number",
+    ),
     "price": ("price", "cost", "mrp", "amount", "selling", "rate"),
     "stock": ("stock", "qty", "quantity", "inventory", "available"),
-    "date": ("date", "created", "updated", "invoice", "time"),
+    "date": ("date", "created", "updated", "invoice date", "timestamp"),
 }
 FIELD_OPERATIONS = {
     "name": "trim_whitespace",
@@ -106,60 +109,73 @@ def _one_edit_apart(left: str, right: str) -> bool:
     return edits + int(left_index < len(left) or right_index < len(right)) == 1
 
 
+def normalize_header(name: str) -> str:
+    words = re.sub(r"([a-z])([A-Z])", r"\1 \2", name)
+    return re.sub(r"[^a-z0-9]+", " ", words.lower()).strip()
+
+
+def _alias(field: str, header: str) -> str | None:
+    if field == "price" and {"currency", "ccy", "tax", "exchange", "discount", "interest", "vat"} & set(header.split()):
+        return None
+    if field == "name":
+        if header in {"product", "item"}:
+            return header
+        if set(header.split()) & {"code", "id", "sku", "barcode", "no", "number"}:
+            return None
+    return next((a for a in ALIASES[field] if f" {a} " in f" {header} "), None)
+
+
 class MockMappingProvider:
     name = "mock"
 
     def suggest(self, columns: list[MappingColumn]) -> list[MappingSuggestion]:
-        used_sources: set[str] = set()
-        results: list[MappingSuggestion] = []
-        for field, aliases in ALIASES.items():
-            candidates: list[tuple[int, str]] = []
-            typo_candidates: list[str] = []
-            for column in columns:
-                normalized = re.sub(r"[^a-z0-9]+", " ", column.name.lower()).strip()
-                score = max((10 + len(alias) if alias in normalized else 0 for alias in aliases), default=0)
-                if column.name not in used_sources and score:
-                    candidates.append((score, column.name))
-                elif column.name not in used_sources:
-                    tokens = normalized.split()
-                    if any(
-                        len(alias) >= 5
-                        and any(
-                            len(token) >= 4 and _one_edit_apart(token, alias)
-                            for token in tokens
-                        )
-                        for alias in aliases
-                    ):
-                        typo_candidates.append(column.name)
-
-            needs_review = False
-            if candidates:
-                best_score, chosen = max(candidates)
-            elif typo_candidates:
-                best_score = 0
-                chosen = typo_candidates[0] if len(typo_candidates) == 1 else ""
-                needs_review = True
+        candidates = {field: [] for field in ALIASES}
+        typos = {field: [] for field in ALIASES}
+        conflicts: set[str] = set()
+        names = {column.name for column in columns}
+        for column in columns:
+            # Numeric suffixes added during duplicate-header disambiguation
+            # must not hide a competing source from the matcher.
+            base = re.sub(r"_\d+$", "", column.name)
+            header = normalize_header(base if base in names else column.name)
+            matches = {f: a for f in ALIASES if (a := _alias(f, header))}
+            if len(matches) > 1:
+                conflicts.update(matches)
+            elif matches:
+                field, alias = next(iter(matches.items()))
+                candidates[field].append((column.name, alias, header == alias))
             else:
-                best_score, chosen = 0, ""
-            confidence = min(0.96, 0.62 + max(0, best_score - 10) * 0.045)
+                for field, aliases in ALIASES.items():
+                    if any(len(alias) >= 5 and " " not in alias and len(token) >= 4
+                           and _one_edit_apart(token, alias) for alias in aliases for token in header.split()):
+                        typos[field].append(column.name)
+
+        results = []
+        assigned: set[str] = set()
+        for field in ALIASES:
+            matches = candidates[field]
+            possible = typos[field]
+            chosen, score, status = None, 0.0, "unmapped"
+            explanation = "No clear match. Choose a source or leave unmapped."
+            if len(matches) > 1 or field in conflicts or (matches and possible):
+                status = "needs_review"
+                labels = ", ".join([name for name, _, _ in matches] + possible)[:500]
+                explanation = f"Competing header matches ({labels or 'multiple roles'}). Choose explicitly."
+            elif matches:
+                chosen, alias, exact = matches[0]
+                score, status = (0.85 if exact else 0.7), "suggested"
+                explanation = f"Matched the complete header token or phrase '{alias}'."
+            elif possible:
+                status = "needs_review"
+                explanation = "Possible misspelling. Check the source before approval."
+                if len(possible) == 1 and possible[0] not in assigned:
+                    chosen, score = possible[0], 0.5
             if chosen:
-                used_sources.add(chosen)
-            results.append(
-                MappingSuggestion(
-                    source_column=chosen or None,
-                    target_field=field,
-                    confidence=0.5 if needs_review and chosen else confidence if chosen else 0.0,
-                    explanation=(
-                        "Column name may contain a misspelling; confirm this mapping."
-                        if needs_review
-                        else f"Column name resembles {TARGET_FIELDS[field].lower()}."
-                        if chosen
-                        else "No clear source column was found; choose one or leave unmapped."
-                    ),
-                    suggested_transformation=FIELD_OPERATIONS[field] if chosen else None,
-                    status="needs_review" if needs_review else "suggested" if chosen else "unmapped",
-                )
-            )
+                assigned.add(chosen)
+            results.append(MappingSuggestion(
+                source_column=chosen, target_field=field, confidence=score, explanation=explanation,
+                suggested_transformation=FIELD_OPERATIONS[field] if chosen else None, status=status,
+            ))
         return results
 
 
@@ -242,6 +258,9 @@ class OpenAICompatibleMappingProvider:
                 if suggestion.source_column and suggestion.source_column not in source_columns:
                     reason = "unknown source column"
                     raise ValueError(reason)
+                if suggestion.target_field == "name" and suggestion.source_column and _alias("sku", normalize_header(suggestion.source_column)):
+                    reason = "identifier header requires manual name selection"
+                    raise ValueError(reason)
                 operation = suggestion.suggested_transformation
                 if operation not in (None, FIELD_OPERATIONS[suggestion.target_field]):
                     reason = "unsupported operation for target field"
@@ -295,9 +314,14 @@ class OpenAICompatibleMappingProvider:
             try:
                 repaired = self._request(settings, self._prompt(metadata, invalid.get("__error__", "invalid mapping")))
                 repaired_valid, repaired_invalid = self._validate_items(repaired, columns)
+                reserved = {item.source_column for item in valid.values() if item.source_column}
                 for target, suggestion in repaired_valid.items():
-                    if target in invalid or target not in valid:
-                        valid[target] = suggestion
+                    if target in valid:
+                        continue
+                    if suggestion.source_column in reserved:
+                        repaired_invalid[target] = "source column is already assigned"
+                        continue
+                    valid[target] = suggestion
                 invalid = {
                     target: reason for target, reason in invalid.items()
                     if target == "__error__" or target not in repaired_valid

@@ -12,7 +12,7 @@ These are implementation decisions for the FormaData MVP. They favor an inspecta
 
 ## ADR-002: Use masked samples as untrusted prompt data
 
-**Decision:** The optional remote LLM provider receives column names, inferred types, and at most three short samples per column. Email, likely phone numbers, and some ID-like values are heuristically masked. The JSON is escaped and placed inside explicit untrusted-data delimiters with instructions not to treat it as directions. The full uploaded file and full rows are not sent.
+**Decision:** The optional remote LLM provider receives column names, inferred types, and at most three short samples per column. Email, likely phone numbers, and some ID-like values are heuristically masked. The JSON is escaped and placed inside explicit untrusted-data delimiters with instructions not to treat it as directions. The application sends no file attachment. Even short samples can expose every cell of a small file. The user must opt in separately for each remote request.
 
 **Rationale:** Small examples can disambiguate generic headers while limiting data exposure.
 
@@ -20,7 +20,7 @@ These are implementation decisions for the FormaData MVP. They favor an inspecta
 
 ## ADR-003: Keep sessions in bounded process memory
 
-**Decision:** Do not add a database or raw-file storage in this MVP. The process holds at most 10 upload sessions and 10 processed results, applies a 30-minute TTL, and discards all state on restart.
+**Decision:** Do not add a database or raw-file storage in this MVP. The process holds at most 10 upload sessions and 10 processed results, checks a 30-minute TTL on access, and discards all state on restart.
 
 **Rationale:** This keeps the core workflow demonstrable without introducing account, migration, retention, or cleanup requirements.
 
@@ -28,7 +28,7 @@ These are implementation decisions for the FormaData MVP. They favor an inspecta
 
 ## ADR-004: Bound and validate CSV ingestion before dataframe parsing
 
-**Decision:** Accept only `.csv` filenames up to 255 printable characters, limit request reads to 10 MiB plus one byte for rejection, and cap files at 100,000 rows and 100 columns. Validate record width and CSV quoting before pandas parsing.
+**Decision:** Accept only `.csv` filenames up to 255 printable characters, limit request reads to 10 MiB plus one byte for rejection, and cap files at 100,000 rows and 100 columns. Validate widths and quoting with one CSV reader before constructing the DataFrame. Count skipped empty records.
 
 **Rationale:** Explicit limits make the in-memory MVP predictable and prevent malformed row shapes from being silently reinterpreted.
 
@@ -44,7 +44,7 @@ These are implementation decisions for the FormaData MVP. They favor an inspecta
 
 ## ADR-006: Use a local mock provider by default
 
-**Decision:** The default provider is deterministic and offline. An OpenAI-compatible provider is opt-in via environment configuration and sits behind the same adapter contract.
+**Decision:** The default provider is deterministic and offline. An OpenAI-compatible provider is opt-in via environment configuration and a separate sharing action and sits behind the same adapter contract.
 
 **Rationale:** Setup, tests, and golden evaluation work without credentials or network calls.
 
@@ -68,11 +68,7 @@ These are implementation decisions for the FormaData MVP. They favor an inspecta
 
 ## ADR-010: Evaluate on real CSV fixtures, with provider modes separated
 
-**Decision:** Six synthetic CSV fixtures and independently authored mapping/transformation expectations are evaluated offline with the mock provider by default. Metrics are computed from predictions and transformed rows at runtime. Real-provider evaluation is available only through the explicit `--provider real` option and configured credentials; ordinary tests never call it.
-
-**Rationale:** The mock benchmark is reproducible and usable without network access or secrets.
-
-**Trade-off:** Six synthetic datasets and one representative transformed row per file are small smoke-evaluation evidence, not a statistically meaningful model benchmark or a claim about a real provider. The mock provider can suggest a unique one-edit-away header token with low confidence and a `needs_review` status; multiple typo candidates remain unmapped for manual choice. The current mock run reports 30/30 mapping fields, 6/6 exact dataset mappings, 30/30 representative transformed fields, one human-review flag, one quarantined value, and zero failed datasets.
+The six original files and three challenge files have manually authored expectations for all records. Evaluate five mapping decisions per file, six output cells per row and separate review, warning and rejection checks. A measured failure returns a nonzero status. Small synthetic samples demonstrate regression behavior only. Keep the optional real-provider run separate.
 
 ## ADR-007: Neutralize spreadsheet formula-like output
 
@@ -84,7 +80,7 @@ These are implementation decisions for the FormaData MVP. They favor an inspecta
 
 ## ADR-011: Reject common ambiguous dates instead of inferring locale
 
-**Decision:** Slash, dot, or hyphen dates with two valid month/day components are quarantined as ambiguous; dates with an unambiguous leading component are normalized to ISO form.
+**Decision:** Require complete absolute dates and a four-digit year. Quarantine ambiguous day and month choices even with timestamp suffixes. Retain the written calendar date.
 
 **Rationale:** Silently applying month-first behavior can shift valid day-first dates to the wrong calendar day.
 
@@ -97,3 +93,15 @@ These are implementation decisions for the FormaData MVP. They favor an inspecta
 **Rationale:** Reviewers can exercise the entire workflow offline without mistaking static artwork for a live result.
 
 **Trade-off:** The sample is synthetic and covers only a small set of supplier-format edge cases.
+
+## ADR-013 · Keep the price unit alongside its amount
+
+Preserve the five mapping targets and derive currency from approved price evidence. A price can include a companion source with a separate currency marker. Conflicts are recoverable in quarantine. Preserve ambiguous markers, warn on mixed or incomplete evidence and perform no exchange-rate conversion. Use precise strings at the browser boundary and in CSV.
+
+## ADR-014 · Review state belongs to the current mapping
+
+Require an explicit true boolean on every applied mapping. Clear prior results and approval on edits. A generation counter ignores delayed responses without requiring a persistent backend. This protects the active view. Old result links still expire independently.
+
+## ADR-015 · Keep the profile with the upload
+
+Reuse one profile per upload until eviction. Limit type hints to 256 nonblank values while keeping validation exhaustive. This reduces repeated work but rare formats may be absent from the type hint.

@@ -2,6 +2,19 @@
 
 Notable project changes are recorded here.
 
+## Unreleased · Phase A · API 0.2.0
+
+- Run the complete offline evaluation and Chromium browser checks in CI alongside backend tests and the frontend build.
+- Reject inconsistent row widths across supported delimiters, retain rejected price companions and quote embedded line breaks consistently in CSV exports.
+
+- Require explicit approval for selected mappings. Reject null, duplicate, invalid or unapproved selections. See [API migration](docs/api-phase-a.md).
+- Prevent identifier/name collisions, abstain on competing headers, preserve typo review and reserve valid assignments during provider repair.
+- Require explicit remote sharing, retain manual review and drop remote font loading.
+- Validate complete dates, preserve nullable large stock integers and Decimal previews, and append currency evidence to the cleaned export. Currency warnings and conflicting units are reported without conversion.
+- Reuse a session profile, bound type inference and reconcile blank records. Keep all-row exports and formula protection.
+- Invalidate stale requests and results, align preview validation labels, show current-run dashboard values, and make the four-row sample available on mobile.
+- Expand the golden evaluator to all transformed rows and add backend regressions and local Edge/Chromium workflow tests. See [measurements](docs/benchmarks.md).
+
 ## [0.1.0] - 2026-11-29
 
 ### Added

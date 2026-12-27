@@ -54,3 +54,20 @@
     width: 100%;
   }
 }
+
+.approval-check, .phase-note {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 13px;
+  color: #304650;
+  overflow-wrap: anywhere;
+}
+.approval-check input { accent-color: #147c72; }
+.currency-review { background: #fff4d9; color: #69440a; padding: 12px; border-radius: 8px; }
+.stepper-item:disabled { cursor: not-allowed; opacity: .65; }
+.mapping-card .confidence-cell { flex-wrap: wrap; }
+.mapping-card .mapping-explainer, .mapping-card .mapping-explanation { font-size: 12px; color: #486166; }
+.preview-card .data-table td { max-width: none; font-size: 12px; }

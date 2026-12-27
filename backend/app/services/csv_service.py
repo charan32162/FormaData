@@ -1,10 +1,13 @@
 import csv
 import io
 import re
+from itertools import islice
+from uuid import uuid4
 
 import pandas as pd
 
 from app.schemas import ColumnProfile, DatasetProfile
+from app.services.dates import AmbiguousDateError, parse_date
 from app.store import store
 
 
@@ -50,71 +53,91 @@ def parse_csv(contents: bytes, filename: str, max_rows: int, max_columns: int) -
     text = _decode(contents)
     if "\x00" in text:
         raise CsvInputError("This file doesn't look like a text CSV. Save it as a UTF-8 CSV and try again.")
+    stream = io.StringIO(text, newline="")
+    # A malformed body can defeat Sniffer. Never flatten a delimited header
+    # into one column just because a later row has the wrong width.
+    candidates = []
+    for separator in ",;\t|":
+        stream.seek(0)
+        try:
+            if len(next(csv.reader(stream, delimiter=separator, strict=True), [])) > 1:
+                candidates.append(separator)
+        except csv.Error:
+            continue
+    delimiter = candidates[0] if candidates else ","
+    if len(candidates) > 1:
+        try:
+            delimiter = csv.Sniffer().sniff(text[:8192], delimiters="".join(candidates)).delimiter
+        except csv.Error as exc:
+            raise CsvInputError("Ambiguous CSV delimiter. Quote fields containing separators.") from exc
+    stream.seek(0)
     try:
-        dialect = csv.Sniffer().sniff(text[:8192], delimiters=",;\t|")
-        delimiter = dialect.delimiter
-    except csv.Error:
-        delimiter = ","
-    try:
-        reader = csv.reader(io.StringIO(text), delimiter=delimiter, strict=True)
+        reader = csv.reader(stream, delimiter=delimiter, strict=True)
         raw_headers = next(reader)
     except (csv.Error, StopIteration) as exc:
         raise CsvInputError("We couldn't parse this CSV header. Check the delimiter and quoting.") from exc
+    if not raw_headers:
+        raise CsvInputError("A header row is required.")
+    if len(raw_headers) > max_columns:
+        raise CsvInputError(f"This CSV has {len(raw_headers)} columns; the limit is {max_columns}.")
     headers = _unique_headers(raw_headers)
-    if len(headers) > max_columns:
-        raise CsvInputError(f"This CSV has {len(headers)} columns; the limit is {max_columns}.")
-    row_count = 0
+    if any(len(h) > 255 for h in headers):
+        raise CsvInputError("Column names must fit within 255 characters after disambiguation.")
+    # A single reader avoids conflicting blank-record policies between csv and pandas.
+    columns: list[list[str]] = [[] for _ in headers]
+    skipped = 0
     try:
         for row_number, row in enumerate(reader, start=2):
             if not row:
+                skipped += 1
                 continue
-            row_count += 1
             if len(row) != len(headers):
-                raise CsvInputError(
-                    f"CSV row {row_number} has {len(row)} values; expected {len(headers)}."
-                )
-            if row_count > max_rows:
+                raise CsvInputError(f"CSV row {row_number} has {len(row)} values; expected {len(headers)}.")
+            if len(columns[0]) >= max_rows:
                 raise CsvInputError(f"This CSV has more than {max_rows:,} rows; the limit is {max_rows:,}.")
+            for column, value in zip(columns, row):
+                column.append(value)
     except csv.Error as exc:
         raise CsvInputError("We couldn't parse this CSV. Check the delimiter, header row, and quoting.") from exc
-    try:
-        frame = pd.read_csv(
-            io.StringIO(text),
-            sep=delimiter,
-            header=0,
-            names=headers,
-            dtype=str,
-            keep_default_na=False,
-            na_filter=False,
-            on_bad_lines="error",
-            nrows=max_rows + 1,
-        )
-    except (pd.errors.ParserError, pd.errors.EmptyDataError, UnicodeError, ValueError) as exc:
-        raise CsvInputError("We couldn't parse this CSV. Check the delimiter, header row, and quoting.") from exc
-    if frame.empty and len(frame.columns) == 0:
-        raise CsvInputError("The CSV must include a header row and at least one data row.")
-    if frame.empty:
+    if not columns[0]:
         raise CsvInputError("The CSV header is present, but there are no data rows to process.")
-    if len(frame.columns) > max_columns:
-        raise CsvInputError(f"This CSV has {len(frame.columns)} columns; the limit is {max_columns}.")
-    if len(frame) > max_rows:
-        raise CsvInputError(f"This CSV has more than {max_rows:,} rows; the limit is {max_rows:,}.")
-    upload_id = store.add_dataset(frame, filename)
-    return build_profile(upload_id, frame, filename)
+    frame = pd.DataFrame(dict(zip(headers, columns)), dtype=object)
+    del columns
+    profile = build_profile(str(uuid4()), frame, filename)
+    profile.skipped_blank_records = skipped
+    store.add_dataset(frame, profile)
+    return profile
 
 
-def _infer_type(series: pd.Series) -> str:
-    values = series.dropna().astype(str).str.strip()
-    values = values[values.ne("")]
-    if values.empty:
+def _infer_type(values: list[str], name: str) -> str:
+    if not values:
         return "empty"
-    numeric = pd.to_numeric(values.str.replace(r"[,$€£₹\s]", "", regex=True), errors="coerce")
-    if numeric.notna().mean() >= 0.8:
+    if re.search(r"(?:^|[^a-z0-9])(?:sku|barcode|id|code)(?:$|[^a-z0-9])", name.lower()):
+        return "text"
+    # Type hints use bounded examples only. Cleaning still checks every mapped cell.
+    numeric = dates = 0
+    for value in values:
+        if re.fullmatch(r"[$€£₹]?\s*[+-]?\d[\d.,\s]*", value):
+            numeric += 1
+        elif any(c.isdigit() for c in value):
+            try:
+                dates += int(parse_date(value) is not None)
+            except AmbiguousDateError:
+                pass
+    if numeric >= 0.8 * len(values):
         return "number"
-    dates = pd.to_datetime(values, errors="coerce", format="mixed")
-    if dates.notna().mean() >= 0.8:
-        return "date"
-    return "text"
+    return "date" if dates >= 0.8 * len(values) else "text"
+
+
+def _column_profile(name: str, series: pd.Series) -> ColumnProfile:
+    # Intake always supplies strings, including empty fields.
+    sample = list(islice((v for v in map(str.strip, series) if v), 256))
+    return ColumnProfile(
+        name=name,
+        inferred_type=_infer_type(sample, name),
+        missing_count=sum(not v.strip() for v in series),
+        sample_values=[v[:120] for v in sample[:3]],
+    )
 
 
 def _safe_value(value: object) -> str | None:
@@ -124,19 +147,7 @@ def _safe_value(value: object) -> str | None:
 
 
 def build_profile(upload_id: str, frame: pd.DataFrame, filename: str) -> DatasetProfile:
-    columns = [
-        ColumnProfile(
-            name=str(name),
-            inferred_type=_infer_type(frame[name]),
-            missing_count=int(frame[name].isna().sum() + frame[name].astype(str).str.strip().eq("").sum()),
-            sample_values=[
-                str(value).strip()[:120]
-                for value in frame[name].dropna().astype(str)
-                if str(value).strip()
-            ][:3],
-        )
-        for name in frame.columns
-    ]
+    columns = [_column_profile(name, frame[name]) for name in frame.columns]
     preview = [
         {str(key): _safe_value(value) for key, value in row.items()}
         for row in frame.head(8).to_dict(orient="records")
@@ -152,9 +163,12 @@ def build_profile(upload_id: str, frame: pd.DataFrame, filename: str) -> Dataset
     )
 
 
+_FORMULA_PREFIX = re.compile(r"^[\s\x00-\x1f\u200b\uFEFF]*[=+\-@]")
+
+
 def safe_export_value(value: object) -> object:
     if not isinstance(value, str):
         return value
-    if re.match(r"^[\s\x00-\x1f\u200b\uFEFF]*[=+\-@]", value):
+    if _FORMULA_PREFIX.match(value):
         return "'" + value
     return value

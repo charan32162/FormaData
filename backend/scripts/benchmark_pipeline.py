@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import io
 import json
 import sys
@@ -13,7 +14,7 @@ sys.path.insert(0, str(BACKEND_ROOT))
 
 from app.schemas import ApprovedMapping  # noqa: E402
 from app.services.csv_service import parse_csv  # noqa: E402
-from app.services.transform import export_frame, process_frame  # noqa: E402
+from app.services.transform import process_frame, write_csv  # noqa: E402
 from app.store import store  # noqa: E402
 
 
@@ -26,6 +27,15 @@ def _csv_for_rows(row_count: int) -> bytes:
     return ("\n".join(rows) + "\n").encode("utf-8")
 
 
+def verify_export(records, row_count: int) -> None:
+    """Compare every synthetic row outside the timed stages."""
+    for index, row in zip(range(row_count), records, strict=True):
+        assert row == {
+            "name": f"Product {index}", "sku": "", "price": "12.50",
+            "stock": "8", "date": "2024-01-03", "currency": "",
+        }
+
+
 def benchmark(row_count: int) -> dict[str, int | float]:
     csv_bytes = _csv_for_rows(row_count)
     start = time.perf_counter()
@@ -36,10 +46,10 @@ def benchmark(row_count: int) -> dict[str, int | float]:
     if dataset is None:
         raise RuntimeError("The benchmark upload was unexpectedly unavailable.")
     mappings = [
-        ApprovedMapping(target_field="name", source_column="Product"),
-        ApprovedMapping(target_field="price", source_column="Price"),
-        ApprovedMapping(target_field="stock", source_column="Stock"),
-        ApprovedMapping(target_field="date", source_column="Date"),
+        ApprovedMapping(approved=True, target_field="name", source_column="Product"),
+        ApprovedMapping(approved=True, target_field="price", source_column="Price"),
+        ApprovedMapping(approved=True, target_field="stock", source_column="Stock"),
+        ApprovedMapping(approved=True, target_field="date", source_column="Date"),
     ]
     start = time.perf_counter()
     processed = process_frame(dataset.frame, mappings)
@@ -47,8 +57,12 @@ def benchmark(row_count: int) -> dict[str, int | float]:
 
     output = io.StringIO()
     start = time.perf_counter()
-    export_frame(processed.cleaned).to_csv(output, index=False)
+    write_csv(output, processed.cleaned.columns, processed.cleaned.itertuples(index=False, name=None))
     export_seconds = time.perf_counter() - start
+    output.seek(0)
+    verify_export(csv.DictReader(output), row_count)
+    assert processed.report["accepted_rows"] == processed.report["exported_rows"] == row_count
+    assert not processed.quarantine
     return {
         "rows": row_count,
         "input_bytes": len(csv_bytes),

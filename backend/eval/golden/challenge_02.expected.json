@@ -1,0 +1,58 @@
+{
+  "name": "challenge_02",
+  "mapping": {
+    "name": "Product Name",
+    "sku": "SKU",
+    "price": "Price",
+    "stock": "Quantity",
+    "date": "Invoice Date"
+  },
+  "rows": [
+    {
+      "name": "Chair",
+      "sku": "0001",
+      "price": "5",
+      "stock": "9007199254740993",
+      "date": null,
+      "currency": "$"
+    },
+    {
+      "name": "Desk",
+      "sku": "0002",
+      "price": "5",
+      "stock": "9223372036854775807",
+      "date": "2024-03-14",
+      "currency": "EUR"
+    },
+    {
+      "name": "Lamp",
+      "sku": "0003",
+      "price": "5",
+      "stock": null,
+      "date": null,
+      "currency": "INR"
+    }
+  ],
+  "needs_review": [],
+  "quarantine": [
+    [
+      1,
+      "date",
+      "INVALID_DATE"
+    ],
+    [
+      3,
+      "stock",
+      "VALIDATION_FAILED"
+    ],
+    [
+      3,
+      "date",
+      "INVALID_DATE"
+    ]
+  ],
+  "currency_warnings": [
+    "AMBIGUOUS_CURRENCY",
+    "MIXED_CURRENCY"
+  ]
+}
