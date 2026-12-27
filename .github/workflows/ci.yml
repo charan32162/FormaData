@@ -80,7 +80,8 @@ jobs:
           POSTGRES_USER: formadata_test
           POSTGRES_PASSWORD: "ci-${{ github.run_id }}-${{ github.run_attempt }}"
         ports:
-          - 5432
+          # Keep the client endpoint stable across docker restart.
+          - "127.0.0.1:56483:5432"
         options: >-
           --health-cmd "pg_isready -U formadata_test -d formadata_test"
           --health-interval 3s --health-timeout 3s --health-retries 20
@@ -96,7 +97,7 @@ jobs:
         env:
           PYTHONPATH: backend
           FORMADATA_DB_HOST: 127.0.0.1
-          FORMADATA_DB_PORT: ${{ job.services.postgres.ports['5432'] }}
+          FORMADATA_DB_PORT: "56483"
           FORMADATA_DB_USER: formadata_test
           FORMADATA_DB_NAME: formadata_test
           FORMADATA_DB_PASSWORD: "ci-${{ github.run_id }}-${{ github.run_attempt }}"
