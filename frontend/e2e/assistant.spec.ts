@@ -22,3 +22,21 @@ test("offline assistant is read-only and answers reset on publication",async({pa
   await panel.getByText("Clear conversation").click();
   await expect(panel.getByText("Resolved issues · 1")).toHaveCount(0);
 });
+
+test("confirmed expiry clears approval, exports and session evidence",async({page})=>{
+  await page.goto("/");
+  await page.getByText("New data job").click();
+  await page.locator('input[type=file]').setInputFiles("../demo/supplier.json");
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button",{name:"Approve & clean"}).click();
+  await page.locator(".assistant summary").click();
+  await page.getByText("What should I fix first?").click();
+  await expect(page.locator(".assistant .rs-impact")).toBeVisible();
+  await page.route("**/api/repairs/*/versions",route=>route.fulfill({status:404,json:{detail:"expired"}}));
+  await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+  await expect(page.getByRole("alert")).toContainText("Session expired");
+  await expect(page.locator(".assistant")).toHaveCount(0);
+  await expect(page.locator('a[href*="/api/exports/"]')).toHaveCount(0);
+  await page.locator('input[type=file]').setInputFiles("../demo/repair-studio.csv");
+  await expect(page.getByRole("checkbox")).not.toBeChecked();
+});

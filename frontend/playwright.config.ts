@@ -7,7 +7,8 @@ const api = "http://127.0.0.1:8018";
 export default defineConfig({
   testDir: "./e2e",
   workers: 1,
-  reporter: "list",
+  forbidOnly: Boolean(process.env.CI),
+  reporter: [["list"],["./complete.ts"]],
   outputDir: "node_modules/.tmp/phase-a",
   use: { baseURL: ui, channel: process.env.PW_CHANNEL || undefined },
   webServer: [

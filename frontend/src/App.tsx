@@ -105,6 +105,28 @@ function App() {
 
   const [book,setBook] = useState<Book>();
   const [source,setSource] = useState("");
+  useEffect(()=>{
+    if(!profile)return;
+    const upload=profile.upload_id;
+    let active=true;
+    const verify=async()=>{
+      if(document.hidden)return;
+      const ticket=generation.current;
+      try{
+        const response=await fetch(API_URL+(result?"/api/repairs/"+result.process_id+"/versions":"/api/uploads/"+upload),
+          {method:result?"GET":"HEAD",cache:"no-store"});
+        if(active && response.status===404 && ticket===generation.current){
+          startOver();
+          setView("workflow");
+          setError("Session expired. Upload the original file to start again.");
+        }
+      }catch{/* A temporary network failure is not evidence of expiry. */}
+    };
+    const timer=setInterval(verify,30000);
+    document.addEventListener("visibilitychange",verify);
+    return ()=>{active=false;clearInterval(timer);document.removeEventListener("visibilitychange",verify)};
+  },[profile,result]);
+
   async function handleFile(file?: File, sheet?: string, header=1, commit=false) {
     if (!file) return;
     const ticket = invalidate();

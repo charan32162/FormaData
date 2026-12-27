@@ -52,5 +52,8 @@ if __name__ == "__main__":
         golden.append(dict(id=path.stem, csv=path.read_text(encoding="utf8"),
                            expected=[labels["mapping"][f] for f in FIELDS],
                            ambiguous=[f for f in labels["needs_review"] if labels["mapping"][f] is None]))
-    print(json.dumps({"golden": evaluate(golden),
-                      "heldout": evaluate(json.loads((ROOT / "heldout/cases.json").read_text()))}))
+    heldout = evaluate(json.loads((ROOT / "heldout/cases.json").read_text(encoding="utf8")))
+    print(json.dumps({"golden": evaluate(golden), "heldout": heldout}))
+    if (len(golden) != 9 or heldout["top1"][1] != 40 or heldout["top1"][0] < 35
+            or heldout["top3"][0] < 24 or heldout["wrong_auto"]):
+        raise SystemExit("Unexpected fixture count or regression against the frozen mapping baseline")

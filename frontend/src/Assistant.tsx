@@ -20,6 +20,7 @@ export function Assistant({result,profile,review}:{result:ProcessResult;profile:
   useEffect(()=>{
     let active=true;
     async function verify(){
+      if(!turns.length)return;
       if(document.hidden)return;
       try{
         const revisions=await request<{id:string}[]>("/api/repairs/"+version+"/versions");
@@ -32,7 +33,7 @@ export function Assistant({result,profile,review}:{result:ProcessResult;profile:
     const interval=window.setInterval(verify,30000);
     document.addEventListener("visibilitychange",verify);
     return ()=>{active=false;clearInterval(interval);document.removeEventListener("visibilitychange",verify)};
-  },[version]);
+  },[version,turns.length]);
   function refresh(){
     try {setTemplates(library(localStorage.getItem(storageKey)))}
     catch {setTemplates([]);setError("Template storage is unavailable. Other questions still work.")}

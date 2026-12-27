@@ -96,3 +96,27 @@ def test_exact_json_and_safe_excel_text():
     ws=load_workbook(BytesIO(client.get(path+"xlsx").content)).active
     assert ws["A2"].data_type=="s" and ws["A2"].value=="=1+1"
     assert ws["B2"].value=="001" and ws.freeze_panes=="A2"
+
+
+def test_sheet_reference_integrity_and_session_check():
+    from zipfile import ZipFile
+    book=Workbook()
+    book.active.append(["Product","Price"])
+    book.active.append(["Lamp",0.000001])
+    data=save(book)
+    profile=post(data,"test.xlsx","?sheet=Sheet").raise_for_status().json()
+    assert profile["preview"][0]["Price"]=="0.000001"
+    url="/api/uploads/"+profile["upload_id"]
+    assert client.head(url).status_code==200
+    with store.lock:
+        store.datasets.pop(profile["upload_id"])
+    assert client.head(url).status_code==404
+    malformed=BytesIO()
+    with ZipFile(BytesIO(data)) as source, ZipFile(malformed,"w") as out:
+        for name in source.namelist():
+            body=source.read(name)
+            if name.endswith("sheet1.xml"):
+                body=body.replace(b'r="B2"',b'r="A2"')
+            out.writestr(name,body)
+    assert post(malformed.getvalue(),"bad.xlsx","?sheet=Sheet").status_code==400
+    assert post(b'[ {"name":"Desk"} ]',"data.csv").status_code==400
