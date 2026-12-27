@@ -30,7 +30,7 @@ settings = get_settings()
 DEMO_CSV = Path(__file__).resolve().parents[2] / "demo" / "product_inventory_messy.csv"
 
 
-app = FastAPI(title=settings.app_name, version="0.2.0")
+app = FastAPI(title=settings.app_name, version="0.3.0")
 app.include_router(assistant.router)
 app.include_router(readiness.router)
 app.include_router(exports.router)
@@ -39,7 +39,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.allowed_origins,
     allow_credentials=False,
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "HEAD", "POST"],
     allow_headers=["*"],
 )
 
@@ -114,12 +114,19 @@ async def receive(file, sheet, header, inspect):
         await file.close()
 
 
+@app.head("/api/uploads/{upload_id}")
+def upload_active(upload_id: str):
+    if store.get_dataset(upload_id) is None:
+        raise HTTPException(404, "Upload session expired.")
+    return {"active": True}
+
+
 @app.post("/api/mappings/suggest", response_model=MappingRecommendations)
 def suggest_mappings(payload: MappingRequest) -> MappingRecommendations:
     upload_id = payload.upload_id
     dataset = store.get_dataset(upload_id)
     if dataset is None:
-        raise HTTPException(status_code=404, detail="Upload session expired. Upload the CSV again.")
+        raise HTTPException(status_code=404, detail="Upload session expired. Upload the file again.")
     profile = dataset.profile
     try:
         if settings.ai_provider.lower() == "openai" and not payload.allow_remote:
@@ -159,7 +166,7 @@ def suggest_mappings(payload: MappingRequest) -> MappingRecommendations:
 def process_dataset(request: ProcessRequest) -> ProcessResponse:
     dataset = store.get_dataset(request.upload_id)
     if dataset is None:
-        raise HTTPException(status_code=404, detail="Upload session expired. Upload the CSV again.")
+        raise HTTPException(status_code=404, detail="Upload session expired. Upload the file again.")
     try:
         return workflow.process_dataset(dataset, request).response
     except workflow.InvalidPlan as exc:

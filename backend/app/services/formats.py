@@ -32,6 +32,8 @@ def text(value):
         return ""
     if isinstance(value, date):
         return value.isoformat()
+    if isinstance(value, float):
+        value = Decimal(str(value))
     if isinstance(value, Decimal):
         check(value.is_finite() and abs(value.adjusted()) <= 1000, "Unsupported numeric range.")
         value = format(value, "f")
@@ -89,7 +91,7 @@ def preflight(data, rows, columns, deadline):
         sheets = [n for n in names if n.startswith("xl/worksheets/") and n.endswith(".xml")]
         check(0 < len(sheets) <= 12, "Choose a workbook with up to 12 worksheets.")
         for name in sheets:
-            height = width = count = 0
+            height = width = count = previous_row = last_column = row_number = 0
             numeric = None
             with archive.open(name) as stream:
                 for _, node in iterparse(stream):
@@ -104,12 +106,20 @@ def preflight(data, rows, columns, deadline):
                         count += 1
                         ref = re.fullmatch(r"([A-Z]{1,3})([1-9]\d{0,6})", node.get("r", ""))
                         check(ref, "Unsupported cell coordinates.")
-                        width = max(width, column_index_from_string(ref[1]))
+                        column = column_index_from_string(ref[1])
+                        check(column > last_column and (not row_number or int(ref[2]) == row_number),
+                              "Duplicate or unordered Excel cell.")
+                        last_column = column
+                        row_number = int(ref[2])
+                        width = max(width, column)
                         height = max(height, int(ref[2]))
                         check(height <= rows+100 and width <= columns and height*width <= MAX_CELLS+columns
                               and count <= MAX_CELLS+columns, "Worksheet exceeds row, column or cell limits.")
                     elif kind == "row":
-                        check(int(node.get("r","0")) <= rows+100, "Worksheet exceeds row limit.")
+                        position = int(node.get("r",previous_row+1))
+                        check(previous_row < position <= rows+100 and row_number in (0,position),
+                              "Invalid or unordered Excel row.")
+                        previous_row, last_column, row_number = position, 0, 0
                     elif kind == "mergeCell":
                         merged = True
                     elif kind == "f":
@@ -161,7 +171,14 @@ def ingest(data, filename, rows, columns, sheet=None, header=1, inspect=False):
         deadline = monotonic()+90
         try:
             if ext == "csv" and not inspect:
-                check(not data.startswith(b"PK\x03\x04") and not data.lstrip().startswith(b"[{"), "Expected CSV text.")
+                check(not data.startswith(b"PK\x03\x04"), "Expected CSV text.")
+                if data.removeprefix(b"\xef\xbb\xbf").lstrip().startswith((b"[",b"{")):
+                    try:
+                        json.loads(data)
+                    except (ValueError, UnicodeError, RecursionError):
+                        pass
+                    else:
+                        raise CsvInputError("This appears to be JSON. Use a .json filename.")
                 return parse_csv(data, filename, rows, columns)
             if ext == "xlsx":
                 table = workbook(data, rows, columns, deadline, sheet, header, inspect)
