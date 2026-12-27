@@ -1,0 +1,44 @@
+[
+  {
+    "Product Name": "Oak desk",
+    "SKU": "OD-101",
+    "Price USD": "149.90",
+    "Stock": "12",
+    "Record Date": "2026-03-01"
+  },
+  {
+    "Product Name": "",
+    "SKU": "LM-203",
+    "Price USD": "4O.50",
+    "Stock": "-3",
+    "Record Date": "03/04/2026"
+  },
+  {
+    "Product Name": "Linen set",
+    "SKU": "LS-312",
+    "Price USD": "USD: 24.90",
+    "Stock": "8",
+    "Record Date": "2026 / 03 / 12"
+  },
+  {
+    "Product Name": "Reading lamp",
+    "SKU": "RL-405",
+    "Price USD": "€18.00",
+    "Stock": "4",
+    "Record Date": "2026-03-12"
+  },
+  {
+    "Product Name": "Ceramic mug",
+    "SKU": "CM-807",
+    "Price USD": "12 . 50",
+    "Stock": "1O",
+    "Record Date": "2026-03-15"
+  },
+  {
+    "Product Name": "Maple shelf",
+    "SKU": "MS-901",
+    "Price USD": "89.95",
+    "Stock": "15",
+    "Record Date": "2026-03-02"
+  }
+]

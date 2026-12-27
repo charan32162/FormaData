@@ -6,6 +6,6 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/app ./app
 COPY backend/alembic.ini .
 COPY backend/migrations ./migrations
-COPY demo/product_inventory_messy.csv ../demo/
+COPY demo/ ../demo/
 USER 10001:10001
 CMD ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

@@ -11,7 +11,8 @@ from app.api import exports, readiness, repairs
 from app.config import get_settings
 from app.schemas import DatasetProfile, MappingColumn, MappingRecommendations, MappingRequest, ProcessRequest, ProcessResponse
 from app.services import workflow
-from app.services.csv_service import CsvInputError, parse_csv, sanitize_filename
+from app.services.csv_service import CsvInputError, sanitize_filename
+from app.services.formats import ingest
 from app.services.mapping import (
     TARGET_FIELDS,
     MockMappingProvider,
@@ -72,16 +73,37 @@ def example_supplier_csv() -> FileResponse:
     )
 
 
+@app.get("/api/examples/{sample}")
+def sample_file(sample: str):
+    if sample not in {"supplier.json", "supplier.xlsx"}:
+        raise HTTPException(404, "Unknown example.")
+    return FileResponse(DEMO_CSV.parent / sample, filename=sample)
+
+
+@app.post("/api/workbooks")
+async def inspect_workbook(file: UploadFile = File(...), sheet: str | None = None, header: int = 1):
+    return await receive(file, sheet, header, True)
+
+
 @app.post("/api/uploads", response_model=DatasetProfile)
-async def upload_csv(file: UploadFile = File(...)) -> DatasetProfile:
+async def upload_csv(file: UploadFile = File(...), sheet: str | None = None, header: int = 1):
+    return await receive(file, sheet, header, False)
+
+
+async def receive(file, sheet, header, inspect):
     try:
         filename = sanitize_filename(file.filename or "upload.csv")
-        if not filename.lower().endswith(".csv"):
-            raise HTTPException(status_code=415, detail="Only .csv files are supported.")
+        if not filename.lower().endswith((".csv", ".xlsx", ".json")):
+            raise HTTPException(status_code=415, detail="Use CSV, macro-free XLSX or JSON. Convert XLS and XLSM first.")
         contents = await file.read(settings.max_upload_bytes + 1)
         if len(contents) > settings.max_upload_bytes:
             raise HTTPException(status_code=413, detail=f"File exceeds the {settings.max_upload_bytes // (1024 * 1024)} MB upload limit.")
-        profile = await run_in_threadpool(parse_csv, contents, filename, settings.max_rows, settings.max_columns)
+        if filename.lower().endswith(".xlsx") and not contents.startswith(b"PK"):
+            raise HTTPException(415, "Expected an XLSX archive.")
+        profile = await run_in_threadpool(ingest, contents, filename, settings.max_rows, settings.max_columns,
+                                          sheet, header, inspect)
+        if inspect:
+            return profile
         return profile.model_copy(update={"remote_available": settings.ai_provider.lower() == "openai"})
     except HTTPException:
         raise

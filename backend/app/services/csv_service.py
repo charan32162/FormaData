@@ -80,25 +80,35 @@ def parse_csv(contents: bytes, filename: str, max_rows: int, max_columns: int) -
         raise CsvInputError("A header row is required.")
     if len(raw_headers) > max_columns:
         raise CsvInputError(f"This CSV has {len(raw_headers)} columns; the limit is {max_columns}.")
+    try:
+        return register_table(filename, raw_headers, reader, max_rows, max_columns)
+    except csv.Error as exc:
+        raise CsvInputError("We couldn't parse this CSV. Check the delimiter, header row, and quoting.") from exc
+
+
+def register_table(filename, raw_headers, reader, max_rows, max_columns):
+    if not raw_headers or len(raw_headers) > max_columns:
+        raise CsvInputError("Invalid column count.")
     headers = _unique_headers(raw_headers)
     if any(len(h) > 255 for h in headers):
         raise CsvInputError("Column names must fit within 255 characters after disambiguation.")
     # A single reader avoids conflicting blank-record policies between csv and pandas.
     columns: list[list[str]] = [[] for _ in headers]
     skipped = 0
-    try:
-        for row_number, row in enumerate(reader, start=2):
-            if not row:
-                skipped += 1
-                continue
-            if len(row) != len(headers):
-                raise CsvInputError(f"CSV row {row_number} has {len(row)} values; expected {len(headers)}.")
-            if len(columns[0]) >= max_rows:
-                raise CsvInputError(f"This CSV has more than {max_rows:,} rows; the limit is {max_rows:,}.")
-            for column, value in zip(columns, row):
-                column.append(value)
-    except csv.Error as exc:
-        raise CsvInputError("We couldn't parse this CSV. Check the delimiter, header row, and quoting.") from exc
+    for row_number, row in enumerate(reader, start=2):
+        if not row:
+            skipped += 1
+            continue
+        if len(row) != len(headers):
+            raise CsvInputError(f"CSV row {row_number} has {len(row)} values; expected {len(headers)}.")
+        if len(columns[0]) >= max_rows:
+            raise CsvInputError(f"This CSV has more than {max_rows:,} rows; the limit is {max_rows:,}.")
+        if len(columns[0])*len(headers) + len(row) > 600_000:
+            raise CsvInputError("Input exceeds 600,000 cells.")
+        for column, value in zip(columns, row):
+            if len(value) > 32767:
+                raise CsvInputError("A cell exceeds 32,767 characters.")
+            column.append(value)
     if not columns[0]:
         raise CsvInputError("The CSV header is present, but there are no data rows to process.")
     frame = pd.DataFrame(dict(zip(headers, columns)), dtype=object)
