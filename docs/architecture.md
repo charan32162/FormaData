@@ -1,4 +1,39 @@
-# FormaData · Phase A architecture
+# FormaData · Phase B1 architecture
+
+Phase B1 depends on [Phase A](https://github.com/charan32162/FormaData/pull/2) at `e3112a5`. The application has two separate paths. Local CSV requests use temporary sessions. An internal metadata service accepts an explicit trusted owner for database operations. There is no HTTP route to supply an owner, list users, persist a session or read another user's records.
+
+```mermaid
+flowchart LR
+    UI[Local browser] --> HTTP[FastAPI routes]
+    HTTP --> W[Workflow service]
+    W --> T[Deterministic rules]
+    W --> S[In-memory sessions]
+    HTTP --> E[Export router]
+    E --> S
+    HTTP --> R[Readiness router]
+    R --> D[Request-scoped session]
+    D --> Q[Schema check]
+    Q --> P[(PostgreSQL)]
+    C[Trusted internal caller] --> M[Metadata service]
+    M --> B[Repository inside transaction]
+    B --> P
+    A[Alembic CLI] --> P
+```
+
+| Module | Boundary |
+|---|---|
+| `app/main.py` and `app/api` | FastAPI setup, request handling, upload and provider adapters, export responses, readiness and safe HTTP errors |
+| `app/schemas.py` and `app/config.py` | Pydantic wire contracts and validated environment settings |
+| `app/services/workflow.py` | Explicit approval, source validation, deterministic processing, local result and reviewed plan snapshot |
+| `app/services/metadata.py` | Trusted source registration and atomic recording of a completed run |
+| `app/db/models.py` | Table definitions, relational guarantees and indexes |
+| `app/db/repository.py` | SQL queries, owner-scoped lookup, insertion, update, deletion and schema checks |
+| `app/db/session.py` | Lazy engine, pool, request-scoped session, transaction commit or rollback |
+| `backend/migrations` | Explicit Alembic schema upgrades and a disposable test downgrade |
+
+The readiness route is the only current database-backed HTTP operation. Missing configuration leaves PostgreSQL disabled. An unavailable configured database or a revision mismatch returns 503. Readiness checks version and table presence. Integration tests separately check columns, indexes, relationships and constraints. See [database design](database-design.md) and [decisions](decisions.md).
+
+## Preserved Phase A workflow
 
 The React client talks to a single local FastAPI process. All transformations are fixed Python operations. Approval is an explicit assertion from the local reviewer.
 

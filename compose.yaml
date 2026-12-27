@@ -1,0 +1,45 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${FORMADATA_DB_USER:-formadata}
+      POSTGRES_PASSWORD: ${FORMADATA_DB_PASSWORD:?Set a private local database password}
+      POSTGRES_DB: ${FORMADATA_DB_NAME:-formadata}
+    ports:
+      - "127.0.0.1:${FORMADATA_DB_PORT:-55432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+
+  backend:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${FORMADATA_API_PORT:-8000}:8000"
+    environment:
+      FORMADATA_DB_HOST: postgres
+      FORMADATA_DB_PORT: "5432"
+      FORMADATA_DB_USER: ${FORMADATA_DB_USER:-formadata}
+      FORMADATA_DB_PASSWORD: ${FORMADATA_DB_PASSWORD:?Set a private local database password}
+      FORMADATA_DB_NAME: ${FORMADATA_DB_NAME:-formadata}
+      AI_PROVIDER: mock
+      AI_API_KEY: ""
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/ready', timeout=4)"]
+      interval: 5s
+      timeout: 6s
+      retries: 12
+      start_period: 10s
+
+volumes:
+  pgdata:

@@ -2,6 +2,12 @@
 
 Notable project changes are recorded here.
 
+## Unreleased · Phase B1 · PostgreSQL foundation
+
+- Add nine metadata tables, a reversible Alembic migration, SQLAlchemy 2 sessions, Psycopg 3 and a trusted internal recording service.
+- Add optional database readiness and a loopback Docker Compose environment. Preserve the Phase A API and temporary CSV workflow.
+- Add PostgreSQL service-container CI and isolated migration, ownership, rollback and restart tests. See [database design](docs/database-design.md).
+
 ## Unreleased · Phase A · API 0.2.0
 
 - Run the complete offline evaluation and Chromium browser checks in CI alongside backend tests and the frontend build.

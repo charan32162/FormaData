@@ -1,5 +1,14 @@
 # Development progress
 
+## Phase B1 · local database foundation
+
+Based on [Phase A PR #2](https://github.com/charan32162/FormaData/pull/2) at `e3112a51a841d06508415f92da32370b23748ece`. Phase A passed both CI runs and was marked ready for review without merging. The B1 branch descends directly from that commit.
+
+- Built and checked revision `0001_b1` on PostgreSQL 16.15. Verified empty upgrade, repeated upgrade, disposable downgrade, re-upgrade, schema comparison, ownership, rollback, and durable metadata after a database container restart.
+- Verified the Compose backend and database on loopback. During a database outage readiness returned 503, liveness and all four sample rows remained available, and readiness recovered after startup.
+- Local results include 133 backend tests, 30 PostgreSQL integration tests, eight browser tests, TypeScript and production build passes. Nine mock fixtures matched all 45 mapping decisions and 120 output cells. A Starlette TestClient deprecation warning remains.
+- Workflow syntax passed actionlint. The PostgreSQL CI job requires every collected test to pass. Independent review added concurrent version claims, timezone validation, schema drift and direct relational constraint checks. No authentication or automatic persistence of user workflows was added.
+
 ## Phase A · implementation and verification
 
 - Started from clean main at 4bfa0f9 on feature/formadata-v2-phase-a. Audit baseline was 74 tests passing, a successful frontend build and six synthetic mock fixtures with first-row checks.

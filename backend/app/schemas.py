@@ -153,3 +153,8 @@ class ProcessResponse(BaseModel):
         if self.valid_rows != self.accepted_rows or self.invalid_rows != self.quarantined_rows:
             raise ValueError("Legacy valid/invalid counts must match accepted/quarantined counts.")
         return self
+
+
+class Readiness(BaseModel):
+    status: Literal["ok"] = "ok"
+    database: Literal["disabled", "ready"]

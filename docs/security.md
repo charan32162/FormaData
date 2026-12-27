@@ -1,6 +1,12 @@
-# Security and privacy · local Phase A
+# Security and privacy · local Phase B1
 
-Use only on a trusted machine with a single local user. Bind the API and frontend to loopback. The service has no authentication, authorization or tenant isolation. A session ID is sufficient to retrieve corresponding results. CORS limits browser origins and provides no owner checks. Public deployment is outside Phase A.
+Use only on a trusted machine with a single local user. Bind the API and frontend to loopback. The service has no authentication, authorization or tenant isolation. A session ID is sufficient to retrieve corresponding results. CORS limits browser origins and provides no owner checks. Public deployment is outside Phase B1.
+
+## PostgreSQL boundary
+
+The only database-backed HTTP route is the readiness check. Metadata writes require a trusted internal caller. Do not accept an owner ID from an unauthenticated request. The database enforces the owner relationship on versions, approvals and events. These constraints do not establish a caller's identity.
+
+The development database runs on loopback with a named volume. Protect its password and contents. Subject IDs, column names, labels, file fingerprints and object keys can be sensitive. Deleting a dataset cascades through its metadata, including audit events. It does not delete files outside PostgreSQL. Configure least-privilege roles and external artifact deletion before considering shared use. See [environment configuration](environment.md).
 
 ## Controls and residual risks
 
