@@ -181,3 +181,47 @@ test("a failed suggestion permits manual review and preserves rejected currency 
   await page.getByRole("button", { name: /Original data/ }).click();
   await expect(page.getByRole("columnheader", { name: "Unit_Cost" })).toBeVisible();
 });
+
+test("keyboard alternatives respect conflicts and invalidate earlier approval", async ({ page }) => {
+  await openUpload(page);
+  await page.locator("input[type=file]").setInputFiles({
+    name: "wholesale-list.csv", mimeType: "text/csv",
+    buffer: Buffer.from("Product Name,SKU,Selling Price,Purchase Price,Stock,Date\nLamp,A12,45,30,6,2026-03-14\n"),
+  });
+  const summary = page.getByText("2 alternatives for Unit price");
+  await expect(summary).toBeVisible();
+  await summary.focus();
+  await page.keyboard.press("Enter");
+  const use = page.getByRole("button", { name: "Use Purchase Price for Unit price" });
+  await expect(use).toBeVisible();
+  if (process.env.CAPTURE_REVIEW) {
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 960 });
+      await page.screenshot({ path: process.env.CAPTURE_REVIEW + "/" + width + ".png",
+        fullPage: true, animations: "disabled" });
+    }
+    await page.setViewportSize({ width: 1440, height: 960 });
+  }
+  await page.getByLabel("Source column for SKU").selectOption("Purchase Price");
+  await expect(use).toBeDisabled();
+  await page.getByLabel("Source column for SKU").selectOption("SKU");
+  await page.getByRole("checkbox").check();
+  await use.press("Enter");
+  await expect(page.getByRole("checkbox")).not.toBeChecked();
+  await approve(page);
+  await expect(page.getByRole("cell", { name: "30", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /Review mapping/ }).click();
+  await page.getByText("1 alternative for Unit price").click();
+  await page.getByRole("button", { name: "Use Selling Price for Unit price" }).click();
+  await expect(page.getByRole("button", { name: /Clean & validate/ })).toBeDisabled();
+});
+
+test("incompatible values require manual selection", async ({ page }) => {
+  await openUpload(page);
+  await page.locator("input[type=file]").setInputFiles({
+    name: "missing.csv", mimeType: "text/csv", buffer: Buffer.from("Product,Price\nMug,unknown\n"),
+  });
+  await page.getByText("1 alternative for Unit price").click();
+  await expect(page.getByText(/No sample fits/)).toBeVisible();
+  await expect(page.getByLabel("Source column for Unit price")).toHaveValue("");
+});

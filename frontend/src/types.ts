@@ -20,6 +20,14 @@ export interface DatasetProfile {
 }
 
 export interface Mapping {
+  candidates?: {
+    source_column: string;
+    method: string;
+    score: number;
+    explanation: string;
+    warnings: string[];
+    requires_review: boolean;
+  }[];
   currency_column?: string;
   target_field: string;
   source_column: string | null;
