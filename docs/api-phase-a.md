@@ -6,7 +6,7 @@ Use the same local endpoints. Migrate the UI and API together. Existing CSV inpu
 
 `POST /api/uploads` accepts multipart field `file`. The response adds `skipped_blank_records` and `remote_available`. Empty physical records outside quotes are skipped and counted. Whitespace-only fields and explicitly empty quoted fields are processed. Quarantine row numbers count parsed records from one, excluding header and skipped empty records. Headers must fit 255 characters after disambiguation. Type hints use the first 256 nonblank values at most. Missing counts and validation cover every row.
 
-`POST /api/mappings/suggest` accepts `{"upload_id":"…"}`. Local matching is the default even with the remote adapter configured. A separate request with `"allow_remote":true` opts in to a configured provider. Header scores 0.85 (exact), 0.70 (token or phrase) and 0.50 (possible typo) are heuristic. Competing candidates are left blank and marked `needs_review`. Select one or explicitly leave optional fields out. Server-side provider validation rejects a recognized identifier as an automatic name proposal. A manual choice still requires an explicit approval.
+`POST /api/mappings/suggest` accepts `{"upload_id":"…"}`. Local matching is the default even with the remote adapter configured. A separate request with `"allow_remote":true` opts in to a configured provider. The additive candidates array and current heuristic scores are described in [smart mapping](smart-mapping.md). Competing candidates are left blank and marked `needs_review`. Select one or explicitly leave optional fields out. Server-side provider validation rejects a recognized identifier as an automatic name proposal. A manual choice still requires an explicit approval.
 
 ## Process
 

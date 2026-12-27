@@ -1,0 +1,102 @@
+[
+  {
+    "id": "trade",
+    "csv": "Article Description,EAN,RRP,QOH,As Of\nLamp,001,23,7,2025-01-02",
+    "expected": [
+      "Article Description",
+      "EAN",
+      "RRP",
+      "QOH",
+      "As Of"
+    ],
+    "ambiguous": []
+  },
+  {
+    "id": "margin",
+    "csv": "Item,Part Number,Wholesale Price,Retail Price,Quantity\nTable,T1,40,75,2",
+    "expected": [
+      "Item",
+      "Part Number",
+      null,
+      "Quantity",
+      null
+    ],
+    "ambiguous": [
+      "price"
+    ]
+  },
+  {
+    "id": "typos",
+    "csv": "Descripton,Barcode,Prce,Quantty,Timestamp\nChair,123,14,7,2025-01-01",
+    "expected": [
+      "Descripton",
+      "Barcode",
+      "Prce",
+      "Quantty",
+      "Timestamp"
+    ],
+    "ambiguous": []
+  },
+  {
+    "id": "identity",
+    "csv": "Customer Name,Product ID,Tax Rate,Reserved Qty\nLee,009,3,1",
+    "expected": [
+      null,
+      "Product ID",
+      null,
+      null,
+      null
+    ],
+    "ambiguous": []
+  },
+  {
+    "id": "mixed",
+    "csv": "Name,SKU,Unit Value,Units Available,Received On\nMug,A2,6,10,2025-05-28\nCup,A3,TBC,none,2025-05-29",
+    "expected": [
+      "Name",
+      "SKU",
+      "Unit Value",
+      "Units Available",
+      "Received On"
+    ],
+    "ambiguous": []
+  },
+  {
+    "id": "missing",
+    "csv": "Title,Description,Notes,Delivery Zone\nCap,Hat,Blue,3",
+    "expected": [
+      null,
+      null,
+      null,
+      null,
+      null
+    ],
+    "ambiguous": [
+      "name"
+    ]
+  },
+  {
+    "id": "regional",
+    "csv": "Goods Detail,Material Ref,Net Each,Free Balance,Snapshot Day\nPen,INK8,6,9,2024-12-23",
+    "expected": [
+      "Goods Detail",
+      "Material Ref",
+      "Net Each",
+      "Free Balance",
+      "Snapshot Day"
+    ],
+    "ambiguous": []
+  },
+  {
+    "id": "context",
+    "csv": "Brand Name,Item Label,UPC,Shipping Cost,Cost,Stock,Order Date\nWest,Bowl,004,3,8,2,2024-03-16",
+    "expected": [
+      "Item Label",
+      "UPC",
+      "Cost",
+      "Stock",
+      "Order Date"
+    ],
+    "ambiguous": []
+  }
+]

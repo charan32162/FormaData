@@ -324,7 +324,49 @@ function MappingStep({ profile, mappings, isLoading, updateMapping, selectedSour
             const mapping = mappings.find((item) => item.target_field === field.name);
             const confidence = mapping?.confidence ?? 0;
             const status = mapping?.status ?? "unmapped";
-            return <div className="mapping-row" key={field.name}><div className="target-field"><span className="target-type">{field.type}</span><div><strong>{field.label}</strong><span>{field.detail}</span></div></div><div className="mapping-source"><div className="mapping-select-wrap"><select value={mapping?.source_column ?? ""} onChange={(event) => updateMapping(field.name, event.target.value)} aria-label={`Source column for ${field.label}`}><option value="">Leave unmapped</option>{profile.columns.map((column) => <option key={column.name} value={column.name} disabled={selectedSources.includes(column.name) && mapping?.source_column !== column.name}>{column.name}</option>)}</select><ChevronDown size={14} /></div>{mapping?.explanation && <span className="mapping-explanation">{mapping.explanation}</span>}{mapping?.suggested_transformation && <span className="mapping-explanation">Supported cleanup: {mapping.suggested_transformation.replaceAll("_", " ")}</span>}</div><div className="confidence-cell"><span className={`mapping-status status-${status}`}>{status.replaceAll("_", " ")}</span>{mapping?.source_column ? <><div className={`confidence-meter ${confidence >= .8 ? "confidence-high" : confidence > 0 ? "confidence-mid" : "confidence-manual"}`}><span style={{ width: `${confidence * 100}%` }} /></div><span>{confidence ? `${Math.round(confidence * 100)}%` : "Manual"}</span></> : <span className="unmapped-label">Not mapped</span>}</div></div>;
+            const choices = mapping?.candidates ?? [];
+            const active = choices.find(c => c.source_column === mapping?.source_column);
+            const alternatives = choices.filter(c => c !== active);
+            const review = status === "needs_review" || active?.requires_review;
+            return <div className="mapping-row" key={field.name}>
+              <div className="target-field"><span className="target-type">{field.type}</span>
+                <div><strong>{field.label}</strong><span>{field.detail}</span></div>
+              </div>
+              <div className="mapping-source">
+                <div className="mapping-select-wrap">
+                  <select value={mapping?.source_column ?? ""} onChange={e => updateMapping(field.name, e.target.value)}
+                    aria-label={`Source column for ${field.label}`}>
+                    <option value="">Leave unmapped</option>
+                    {profile.columns.map(c => <option key={c.name} value={c.name}
+                      disabled={selectedSources.includes(c.name) && mapping?.source_column !== c.name}>{c.name}</option>)}
+                  </select><ChevronDown size={14} />
+                </div>
+                <span className="mapping-explanation">{active?.explanation ?? mapping?.explanation}</span>
+                {active?.warnings.map(w => <small className="match-warning" key={w}>{w}</small>)}
+                {mapping?.suggested_transformation && <span className="mapping-explanation">Supported cleanup: {mapping.suggested_transformation.replaceAll("_", " ")}</span>}
+              </div>
+              <div className="confidence-cell">
+                <span className={`mapping-status status-${review ? "needs_review" : status}`}>
+                  {review ? "Review required" : mapping?.source_column && !confidence ? "Manual" : status}
+                </span>
+                {mapping?.source_column && <strong>{active || confidence ? `${Math.round((active?.score ?? confidence) * 100)}/100` : "Selected"}</strong>}
+              </div>
+              {alternatives.length > 0 && <details className="match-options">
+                <summary>{alternatives.length} {alternatives.length === 1 ? "alternative" : "alternatives"} for {field.label}</summary>
+                {alternatives.map(c => {
+                  const taken = selectedSources.includes(c.source_column);
+                  return <div className="candidate" key={c.source_column}>
+                    <div><strong>{c.source_column}</strong> · {Math.round(c.score * 100)}/100 · {c.method}
+                      <span className="mapping-explanation">{c.explanation}</span>
+                      {c.warnings.map(w => <small key={w} className="match-warning">{w}</small>)}
+                    </div>
+                    <button className="button button-outline" disabled={taken}
+                      aria-label={`Use ${c.source_column} for ${field.label}`}
+                      onClick={() => updateMapping(field.name, c.source_column)}>{taken ? "Already used" : "Select"}</button>
+                  </div>;
+                })}
+              </details>}
+            </div>;
           })}
         </div>
         {mappings.some(m => m.target_field === "price" && m.source_column) &&
@@ -340,7 +382,7 @@ function MappingStep({ profile, mappings, isLoading, updateMapping, selectedSour
           </label>
         )}
         <div className="mapping-explainer">
-          Scores describe header matches or provider estimates. They are not calibrated probabilities.
+          Local scores rank header, type and sample evidence. Remote scores are provider estimates. They are not calibrated probabilities.
           Price retains a currency column. Check mixed units and ambiguous symbols before use.
         </div>
         {profile.remote_available && provider === "mock" && (

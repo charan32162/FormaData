@@ -6,7 +6,8 @@ import httpx
 from pydantic import ValidationError
 
 from app.config import Settings, get_settings
-from app.schemas import MappingColumn, MappingSuggestion
+from app.services.dates import parse_date, AmbiguousDateError
+from app.schemas import Candidate, MappingColumn, MappingSuggestion
 
 TARGET_FIELDS = {
     "name": "Product name",
@@ -17,14 +18,14 @@ TARGET_FIELDS = {
 }
 
 ALIASES = {
-    "name": ("product name", "item name", "product title", "item description", "name", "description", "title"),
+    "name": ("article description", "item label", "product label", "merchandise", "product name", "item name", "product title", "item description", "name", "description", "title"),
     "sku": (
-        "sku", "barcode", "item code", "product code", "part number", "product no",
+        "ean", "upc", "gtin", "article number", "part no", "sku", "barcode", "item code", "product code", "part number", "product no",
         "item no", "product id", "item id", "product number", "item number",
     ),
-    "price": ("price", "cost", "mrp", "amount", "selling", "rate"),
-    "stock": ("stock", "qty", "quantity", "inventory", "available"),
-    "date": ("date", "created", "updated", "invoice date", "timestamp"),
+    "price": ("unit value", "retail", "wholesale", "rrp", "price", "cost", "mrp", "amount", "selling", "rate"),
+    "stock": ("on hand", "balance units", "units available", "qoh", "stock", "qty", "quantity", "inventory", "available"),
+    "date": ("as of", "received on", "recorded", "date", "created", "updated", "invoice date", "timestamp"),
 }
 FIELD_OPERATIONS = {
     "name": "trim_whitespace",
@@ -110,6 +111,7 @@ def _one_edit_apart(left: str, right: str) -> bool:
 
 
 def normalize_header(name: str) -> str:
+    name = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1 \2", name)
     words = re.sub(r"([a-z])([A-Z])", r"\1 \2", name)
     return re.sub(r"[^a-z0-9]+", " ", words.lower()).strip()
 
@@ -125,56 +127,116 @@ def _alias(field: str, header: str) -> str | None:
     return next((a for a in ALIASES[field] if f" {a} " in f" {header} "), None)
 
 
+def _blocked(field: str, words: set[str]) -> bool:
+    if words & {"supplier", "vendor", "customer", "contact", "employee", "brand", "warehouse"}:
+        if field == "name":
+            return True
+    if field == "price":
+        return bool(words & {"currency", "ccy", "tax", "exchange", "discount", "interest",
+                             "vat", "shipping", "total", "margin", "percentage", "code", "id"})
+    if field == "stock":
+        return bool(words & {"reserved", "sold", "ordered", "minimum", "threshold", "id", "code"})
+    if field == "name":
+        return bool(words & {"id", "code", "number", "sku", "barcode", "no"})
+    return False
+
+
+def _compatible(field: str, sample: str) -> bool:
+    if field == "date":
+        try:
+            return parse_date(sample) is not None
+        except AmbiguousDateError:
+            return False
+    if field in {"stock", "price"}:
+        if field == "price":
+            sample = re.sub(r"^(?:[A-Z]{3}|[$€₹£])\s*|\s*(?:[A-Z]{3}|[$€₹£])$", "", sample)
+        return bool(re.fullmatch(r"[+-]?\d[\d., ]*", sample))
+    return field == "sku" or any(c.isalpha() for c in sample)
+
+
+def _candidate(field, column, method, term):
+    samples = [v[:120].strip() for v in column.sample_values[:3] if v.strip()]
+    hits = sum(_compatible(field, value) for value in samples)
+    expected = {"stock": "number", "price": "number", "name": "text", "date": "date"}
+    points = {"exact": 80, "phrase": 65, "typo": 45}[method]
+    warnings = []
+    if field in expected and column.inferred_type == expected[field]:
+        points += 5
+    elif field in expected and column.inferred_type in {"number", "date"}:
+        points -= 10
+        warnings.append("Type hint conflicts with this field.")
+    evidence = "No nonblank examples."
+    if samples:
+        evidence = f"{hits}/{len(samples)} samples fit the expected format."
+        if hits == len(samples):
+            points += 5
+        elif not hits:
+            points -= 25
+            warnings.append("No sample fits. Choose manually.")
+        else:
+            points -= 5
+            warnings.append("Mixed formats. Check before approval.")
+    if method == "typo":
+        points = min(points, 50)
+    reason = "Possible misspelling of" if method == "typo" else "Matched"
+    return Candidate(source_column=column.name, method=method, score=max(0, points) / 100,
+                     explanation=f"{reason} ‘{term}’. {evidence}", warnings=warnings,
+                     requires_review=bool(warnings) or method == "typo" or not samples or points < 65), bool(samples and not hits)
+
+
 class MockMappingProvider:
     name = "mock"
 
     def suggest(self, columns: list[MappingColumn]) -> list[MappingSuggestion]:
-        candidates = {field: [] for field in ALIASES}
-        typos = {field: [] for field in ALIASES}
-        conflicts: set[str] = set()
+        ranked = {field: [] for field in ALIASES}
+        conflicts = set()
         names = {column.name for column in columns}
+        identifier = None
         for column in columns:
-            # Numeric suffixes added during duplicate-header disambiguation
-            # must not hide a competing source from the matcher.
             base = re.sub(r"_\d+$", "", column.name)
             header = normalize_header(base if base in names else column.name)
-            matches = {f: a for f in ALIASES if (a := _alias(f, header))}
+            words = header.split()
+            if _alias("sku", header):
+                identifier = column.name
+            allowed = [f for f in ALIASES if not _blocked(f, set(words))]
+            matches = {f: term for f in allowed if (term := _alias(f, header))}
+            fuzzy = not matches
+            if fuzzy:
+                for field in allowed:
+                    typo = next((a for a in ALIASES[field] if len(a) >= 5 and " " not in a
+                                 and any(len(w) >= 4 and _one_edit_apart(w, a) for w in words)), None)
+                    if typo:
+                        matches[field] = typo
             if len(matches) > 1:
                 conflicts.update(matches)
-            elif matches:
-                field, alias = next(iter(matches.items()))
-                candidates[field].append((column.name, alias, header == alias))
-            else:
-                for field, aliases in ALIASES.items():
-                    if any(len(alias) >= 5 and " " not in alias and len(token) >= 4
-                           and _one_edit_apart(token, alias) for alias in aliases for token in header.split()):
-                        typos[field].append(column.name)
+            for field, term in matches.items():
+                method = "typo" if fuzzy else "exact" if header == term else "phrase"
+                ranked[field].append(_candidate(field, column, method, term))
 
         results = []
-        assigned: set[str] = set()
-        for field in ALIASES:
-            matches = candidates[field]
-            possible = typos[field]
+        for field, options in ranked.items():
+            options.sort(key=lambda pair: -pair[0].score)
+            candidates = [c for c, _ in options[:3]]
             chosen, score, status = None, 0.0, "unmapped"
-            explanation = "No clear match. Choose a source or leave unmapped."
-            if len(matches) > 1 or field in conflicts or (matches and possible):
+            explanation = "No clear match. Select a column manually or leave unmapped."
+            if len(options) > 1 or field in conflicts:
                 status = "needs_review"
-                labels = ", ".join([name for name, _, _ in matches] + possible)[:500]
-                explanation = f"Competing header matches ({labels or 'multiple roles'}). Choose explicitly."
-            elif matches:
-                chosen, alias, exact = matches[0]
-                score, status = (0.85 if exact else 0.7), "suggested"
-                explanation = f"Matched the complete header token or phrase '{alias}'."
-            elif possible:
-                status = "needs_review"
-                explanation = "Possible misspelling. Check the source before approval."
-                if len(possible) == 1 and possible[0] not in assigned:
-                    chosen, score = possible[0], 0.5
-            if chosen:
-                assigned.add(chosen)
+                for c in candidates:
+                    c.requires_review = True
+                labels = ", ".join(c.source_column for c in candidates)
+                explanation = f"Competing header matches ({labels}). Check business meaning and choose explicitly."
+            elif options:
+                candidate, incompatible = options[0]
+                explanation = candidate.explanation
+                if not incompatible:
+                    chosen, score = candidate.source_column, candidate.score
+                status = "needs_review" if incompatible or candidate.method == "typo" else "suggested"
+            elif field == "name" and identifier:
+                explanation = f"{identifier} appears to be an identifier. Choose a product name manually."
             results.append(MappingSuggestion(
                 source_column=chosen, target_field=field, confidence=score, explanation=explanation,
-                suggested_transformation=FIELD_OPERATIONS[field] if chosen else None, status=status,
+                candidates=candidates, suggested_transformation=FIELD_OPERATIONS[field] if chosen else None,
+                status=status,
             ))
         return results
 
@@ -251,7 +313,7 @@ class OpenAICompatibleMappingProvider:
             known_target = target if isinstance(target, str) and target in TARGET_FIELDS else None
             reason = "mapping fields failed schema validation"
             try:
-                suggestion = MappingSuggestion.model_validate(item)
+                suggestion = MappingSuggestion.model_validate(item).model_copy(update={"candidates": []})
                 if suggestion.target_field not in TARGET_FIELDS:
                     reason = "unknown target field"
                     raise ValueError(reason)
@@ -345,6 +407,14 @@ class OpenAICompatibleMappingProvider:
                         status="needs_review",
                     )
                 )
+        # Provider estimates cannot resolve competing local business meanings.
+        local = {m.target_field: m for m in MockMappingProvider().suggest(columns)}
+        for index, remote in enumerate(results):
+            decision = local[remote.target_field]
+            if decision.status == "needs_review" and not decision.source_column:
+                results[index] = decision
+            else:
+                remote.candidates = decision.candidates
         return results
 
 

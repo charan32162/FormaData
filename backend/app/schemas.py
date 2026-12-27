@@ -28,7 +28,17 @@ class MappingColumn(BaseModel):
     sample_values: list[str] = Field(default_factory=list)
 
 
+class Candidate(BaseModel):
+    source_column: str = Field(max_length=255)
+    score: float = Field(ge=0, le=1)
+    method: Literal["exact", "phrase", "typo"]
+    explanation: str
+    warnings: list[str]
+    requires_review: bool
+
+
 class MappingSuggestion(BaseModel):
+    candidates: list[Candidate] = Field(default_factory=list, max_length=3)
     source_column: str | None = Field(default=None, max_length=255)
     target_field: str = Field(max_length=100)
     confidence: float = Field(ge=0, le=1)
