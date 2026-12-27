@@ -68,3 +68,39 @@ jobs:
       - name: Install the locked Playwright Chromium revision and OS dependencies
         run: npx --no-install playwright install --with-deps chromium
       - run: npm run test:e2e
+
+  postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: formadata_test
+          POSTGRES_USER: formadata_test
+          POSTGRES_PASSWORD: "ci-${{ github.run_id }}-${{ github.run_attempt }}"
+        ports:
+          # Keep the client endpoint stable across docker restart.
+          - "127.0.0.1:56483:5432"
+        options: >-
+          --health-cmd "pg_isready -U formadata_test -d formadata_test"
+          --health-interval 3s --health-timeout 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: python -m pip install -r backend/requirements.txt
+      - name: Verify PostgreSQL migrations, integrity, transactions and restart persistence
+        env:
+          PYTHONPATH: backend
+          FORMADATA_DB_HOST: 127.0.0.1
+          FORMADATA_DB_PORT: "56483"
+          FORMADATA_DB_USER: formadata_test
+          FORMADATA_DB_NAME: formadata_test
+          FORMADATA_DB_PASSWORD: "ci-${{ github.run_id }}-${{ github.run_attempt }}"
+          FORMADATA_REQUIRE_INTEGRATION: "1"
+          FORMADATA_TEST_CONTAINER: ${{ job.services.postgres.id }}
+        run: python -m pytest backend/integration -q

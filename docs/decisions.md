@@ -105,3 +105,20 @@ Require an explicit true boolean on every applied mapping. Clear prior results a
 ## ADR-015 · Keep the profile with the upload
 
 Reuse one profile per upload until eviction. Limit type hints to 256 nonblank values while keeping validation exhaustive. This reduces repeated work but rare formats may be absent from the type hint.
+
+
+## ADR-016 · Use synchronous SQLAlchemy 2 and Psycopg 3
+
+Most Phase A handlers already run as synchronous FastAPI functions. A short synchronous transaction fits that execution model and the local concurrency target. Each operation receives a fresh session. The repository flushes changes to surface constraint failures, while the surrounding transaction commits once or rolls back on error. A bounded pool checks idle connections before checkout. Blocking work consumes worker capacity, so measure contention before considering an async driver.
+
+## ADR-017 · Store metadata and explicit lineage in PostgreSQL
+
+A foreign key from a run to a unique approval identifies its plan and exact source version. Composite owner keys prevent cross-owner approvals. UUIDs allow IDs to be allocated locally. Variable mapping choices fit a small bounded JSONB array. Queries depend on relational IDs and counts. CSV bytes, frames, samples and unbounded reports stay outside PostgreSQL. Later file storage will need its own access and deletion controls.
+
+## ADR-018 · Keep persistence internal until identity exists
+
+An upload ID proves no ownership. A default user or a browser-supplied owner ID could give unrelated clients access to the same data. B1 exposes only readiness, preserves temporary processing and exercises the repository through trusted callers. A completed result carries a snapshot of its approved request inside the service. The external response shape stays the same.
+
+## ADR-019 · Use explicit migrations and disposable PostgreSQL tests
+
+Alembic gives each schema change a reviewed upgrade path. Startup never silently creates or alters tables. Tests use PostgreSQL so JSONB, timestamp behavior, constraints and transaction rollback match the intended engine. The downgrade test runs only on a fresh generated database. The restart test uses a dedicated container so it cannot interrupt the development service when following the documented setup.

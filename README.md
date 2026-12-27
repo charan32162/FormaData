@@ -2,7 +2,17 @@
 
 FormaData converts supplier CSVs into a reviewed inventory dataset. A local matcher suggests columns, a person approves the selection, and Python applies fixed rules. Every parsed row stays in the standardized CSV. Rejected cells remain recoverable with their raw values and reasons.
 
-**Phase A · local only.** Run a single backend process on loopback. There is no login, user isolation, durable storage or public deployment. Keep the source file and download results before leaving the session. No paid key is required.
+**Phase B1 · local development only.** This branch builds on [Phase A PR #2](https://github.com/charan32162/FormaData/pull/2) at `e3112a51a841d06508415f92da32370b23748ece`. Run one backend process on loopback. There is no login, user isolation or public deployment. Keep the source file and download results before leaving the session. No paid key is required.
+
+## Optional PostgreSQL foundation
+
+The existing CSV workflow still runs in memory and works without PostgreSQL. B1 adds an internal metadata repository, Alembic migration and a Docker Compose development environment. The API does not save uploads or create users automatically. The separate database tests exercise persistence with synthetic data.
+
+- [Environment and Compose startup](docs/environment.md)
+- [Database design and Mermaid ER diagram](docs/database-design.md)
+- [Migrations and isolated PostgreSQL tests](docs/migrations.md)
+
+`GET /api/health` checks application liveness. `GET /api/ready` reports database `disabled` in memory-only mode, `ready` for the configured current schema, or HTTP 503 when a configured database cannot serve the schema.
 
 ## Run locally on Windows
 
@@ -72,7 +82,7 @@ npm run test:e2e
 Pop-Location
 ```
 
-Playwright uses an installed Edge browser with the setting above. For the default browser, leave `PW_CHANNEL` unset and install Chromium once using `npx playwright install chromium`. The tests start dedicated local servers on ports 5178 and 8018, with mock matching and an empty API key. The active Python environment must provide uvicorn. GitHub Actions runs the backend suite and complete offline evaluation, TypeScript checks and production build, and Playwright with its lockfile-matched Chromium revision. Benchmark timings are informational.
+Playwright uses an installed Edge browser with the setting above. For the default browser, leave `PW_CHANNEL` unset and install Chromium once using `npx playwright install chromium`. The tests start dedicated local servers on ports 5178 and 8018, with mock matching and an empty API key. The active Python environment must provide uvicorn. A separate PostgreSQL job verifies migrations, integrity and restart persistence on an isolated service container. GitHub Actions also runs the backend suite and complete offline evaluation, TypeScript checks and production build, and Playwright with its lockfile-matched Chromium revision. Benchmark timings are informational.
 
 The six baseline and three challenge fixtures are synthetic regression tests. The offline evaluation compares all 20 rows across six output fields, including currency, and checks status flags, warnings and quarantine reasons. Null decisions count as correct only where explicitly labeled. The evaluation uses simulated approval in memory, separate from the interactive API. These results cannot estimate real-world model accuracy.
 
