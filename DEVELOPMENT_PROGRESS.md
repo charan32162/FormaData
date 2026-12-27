@@ -1,5 +1,9 @@
 # Development progress
 
+## Integration checkpoint
+
+The cumulative feature history is Phase A `e3112a5`, PostgreSQL B1 `d08ce41`, smart mapping `b39c8fc`, templates `fd4cf10` and Repair Studio `52e50e5`. Local verification passed 213 tests including two integration regressions for upload eviction and reapplying a template after correction. The Repair Studio diff contains 27 files, 12 modified and 15 new. The sections below record earlier milestones.
+
 ## Interactive Data Repair Studio · local verification
 
 The template checkpoint `fd4cf10` follows smart mapping `b39c8fc`. The local repair branch adds paginated evidence, manual and suggested drafts, deterministic previews, approved versions, restore and audit exports. Repairs stay in the temporary session store. PostgreSQL persistence is unchanged.

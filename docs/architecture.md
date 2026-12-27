@@ -1,4 +1,4 @@
-# FormaData · Phase B1 architecture
+# FormaData · local architecture
 
 Phase B1 depends on [Phase A](https://github.com/charan32162/FormaData/pull/2) at `e3112a5`. The application has two separate paths. Local CSV requests use temporary sessions. An internal metadata service accepts an explicit trusted owner for database operations. There is no HTTP route to supply an owner, list users, persist a session or read another user's records.
 
@@ -71,7 +71,13 @@ A UUID identifies a frame and its profile in one locked store entry. Suggestions
 
 The mock provider matches tokens and phrases. Close competing sources remain unselected. A unique typo may be suggested for review. A configured remote adapter receives metadata only after an explicit request. Its output is constrained by target names, source existence, uniqueness, allowed operations and status checks. A repair cannot take a source from a valid independent mapping. Unresolved conflicts go to manual review.
 
-The client requires a review checkbox and an approval action. Only selected mappings are submitted with literal true. Optional price currency metadata is approved within that mapping. The server validates uniqueness and membership and requires name. A request generation counter invalidates previous results, pending callbacks, errors and approval when mappings change, an upload starts or the workspace resets. Old process URLs remain valid for their original session lifetime.
+The client requires a review checkbox and an approval action. Only selected mappings are submitted with literal true. Optional price currency metadata is approved within that mapping. The server validates uniqueness and membership and requires name. A request generation counter invalidates previous results, pending callbacks, errors and approval when mappings change, an upload starts or the workspace resets. Export and repair URLs depend on both the original upload and processing root remaining available.
+
+### Mapping reuse and corrections
+
+[Offline ranking](smart-mapping.md) returns up to three alternatives with heuristic evidence. [Browser-local templates](templates.md) store approved header selections and schema metadata, excluding samples and corrections. Applying one compares current headers, types and currency evidence. Missing or ambiguous sources need review. Applying a template clears the result and approval, including after a repair.
+
+[Repair Studio](repair-studio.md) paginates the original quarantine. Drafts stay in the browser until preview. The server validates sparse source overlays using the approved mapping and the same transformation engine. The latest preview and explicit approval are required to publish a new version. A locked head check prevents duplicate or stale publication. Restore appends a version. Exports bind to a specific version and reconstruct corrected rows on demand. No repair history or template is written to the PostgreSQL foundation.
 
 Cleaning reads each row with precomputed source positions and bounded caches for stock, price and date. Currency context participates in the price cache key. Python integers and Decimal values remain exact in object columns. The API and CSV format precise values as strings before pandas or browser numeric coercion. Date parsing uses explicit calendar components. No model code or expressions are evaluated.
 

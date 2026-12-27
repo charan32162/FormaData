@@ -8,7 +8,7 @@
 
 FormaData converts supplier CSVs into a reviewed inventory dataset. A local matcher suggests columns, a person approves the selection, and Python applies fixed rules. Every parsed row stays in the standardized CSV. Rejected cells remain recoverable with their raw values and reasons.
 
-**Phase B1 · local development only.** This branch builds on [Phase A PR #2](https://github.com/charan32162/FormaData/pull/2) at `e3112a51a841d06508415f92da32370b23748ece`. Run one backend process on loopback. There is no login, user isolation or public deployment. Keep the source file and download results before leaving the session. No paid key is required.
+**Local development workspace.** Run one backend process on loopback. There is no login, user isolation or public deployment. Keep the source file and download results before leaving the session. No paid key is required.
 
 ## Optional PostgreSQL foundation
 
@@ -56,7 +56,7 @@ See the [demo guide](docs/demo-guide.md) for the exact results and a second exer
 - CSV supports UTF-8 (including BOM) and Windows-1252. The reader detects comma, semicolon, tab or pipe, checks widths, disambiguates headers and counts skipped empty records. Whitespace-only values are validated. Duplicate rows are reported and retained.
 - Defaults are 10 MiB, 100,000 rows and 100 columns. Type hints use up to 256 nonblank values. Cleaning and validation check every mapped cell. Source previews show up to eight rows and 500 characters per value.
 - Five targets remain available. Name is required. SKU retains leading zeros. Prices use Decimal. Stock is a nonnegative signed-64-bit-range integer. The sixth output column preserves currency evidence. There is no exchange-rate conversion. Review warnings before combining prices.
-- Dates require a complete absolute calendar date and four-digit year. Ambiguous dates and single-separator three-digit amounts such as `1,234` are quarantined. Rejected targets are blank in the cleaned output. The raw values are in quarantine JSON. Both CSV exports escape formula-like strings.
+- Dates require a complete absolute calendar date and four-digit year. Ambiguous dates and single-separator three-digit amounts such as `1,234` are quarantined. Rejected targets are blank in the cleaned output. The raw values are in quarantine JSON. All CSV exports escape formula-like strings.
 - **API 0.2.0 migration** requires literal `approved: true` on each submitted mapping. Omit unselected targets. Read price and stock previews as strings, accept the appended currency field and check currency warnings. See [request examples and migration details](docs/api-phase-a.md).
 - The API uses separate process-local stores for ten uploads and ten processed results. Defaults expire after 30 minutes from creation, checked on store access. Oldest sessions may be evicted earlier. A restart clears sessions. Multipart temporary storage can use disk. Start over resets the UI and does not revoke copied URLs.
 
@@ -66,7 +66,20 @@ Local suggestions use token and phrase matches, identifier rules, competing cand
 
 The adapter validates allowed targets, sources, operations, uniqueness and response structure. Invalid output gets at most one repair attempt. The user can continue manually. Provider text cannot supply executable transformations. See [security and limitations](docs/security.md).
 
+## Workflow screenshots
+
+| Workflow | Desktop | Mobile |
+|---|---|---|
+| Explainable mapping | [Alternatives](docs/images/mapping-1440.png) | [Review](docs/images/mapping-390.png) |
+| Template reuse | [Schema drift](docs/images/templates-1440.png) | [Drift review](docs/images/templates-390.png) |
+| Repair Studio | [Impact preview](docs/images/repair-desktop.png) | [Correction drafts](docs/images/repair-mobile.png) |
+
 ## Verification
+
+The integration checkpoint has 213 distinct automated cases. Backend pytest covers 158 cases and PostgreSQL covers 30. The frontend unit command runs four draft tests. The Playwright suite runs 16 browser scenarios and five template logic tests. The evaluation datasets are separate.
+
+Local synthetic measurements on 100,000 repeated inventory rows with 1% malformed stock took 868.4 ms to preview one correction and 787.2 ms to apply it. The benchmark process peaked at 175.4 MiB across all three sizes. See [method and limitations](docs/repair-studio.md#local-performance-and-limits). Held-out offline ranking matched 35 of 40 decisions with five abstentions on regional headers. These figures do not predict production performance.
+
 
 Use the repository root with the backend Python environment active, no real keys and the frontend packages installed.
 
@@ -81,6 +94,7 @@ python backend/eval/run_eval.py --suite challenge
 python backend/scripts/benchmark_workflow.py --repeats 3
 1..3 | ForEach-Object { python backend/scripts/benchmark_pipeline.py }
 Push-Location frontend
+npm run test:unit
 npx --no-install tsc -b --force
 npm run build
 $env:PW_CHANNEL = "msedge"
@@ -99,4 +113,4 @@ The six baseline and three challenge fixtures are synthetic regression tests. Th
 
 ## Current limits
 
-The pipeline is bounded and in memory. CSV exports and reports are assembled before transmission. There is no persistent history, record editor, custom schema editor, background processing, server-side identity or deployable multi-user security. A previous result URL remains accessible until expiry, eviction or restart. The local dashboard shows the current result only. No license has been selected.
+The pipeline is bounded and in memory. CSV exports and reports are assembled before transmission. Templates live in the current browser profile. Repair history expires with the upload or processing root and allows 20 actions after initial processing. There is no persistent processing history, general-purpose record editor, custom schema editor, background processing, server-side identity or deployable multi-user security. A previous result URL remains accessible until expiry, eviction or restart. The local dashboard shows the current result only. No license has been selected.
