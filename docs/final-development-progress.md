@@ -15,3 +15,5 @@ PR #8 caef7b1 merged as 4e669cc after runs 52090059301, 52090052463 and main 520
 ## Assistant verification
 
 Read-only assistant router, React panel, docs/ai-assistant.md, tests and frozen CI evaluation added. Distinct component keys fixed stale history after repair. Local suite now 231 (174 backend, 30 database, 4 draft, 23 Playwright). All 54 assistant cases passed including 38 numerical anchors and 3 mocked provider scenarios. Initial label mismatch corrected in evaluator with unchanged fixture. No live provider calls. Next integrate, then work on presentation.
+
+PR #9 initial push passed. Run 52091217995 timed out during Ubuntu index retrieval before Playwright started. Bound installation attempts and retry up to three times with a hard failure if none succeeds. Browser tests remain mandatory.
