@@ -29,3 +29,9 @@ Workspace review passed at 320, 390, 768, 1024, 1440 and 1920 CSS pixels. Review
 PR #10 966fb07 merged as 86590f7. Workflows 52144285029, 52144277865 and 52144590976 passed. Review found a missing expiry reset in the parent workspace, ambiguous duplicate Excel coordinates and scientific notation in small Excel values. Added checks and regressions. Added CI completeness checks for pytest and both Playwright configurations. Version history had no tags, FastAPI was 0.2.0 and npm 0.1.0. Synchronized both to 0.3.0 for the proposed portfolio release.
 
 CI quality review and local regression passed 235 tests (175 backend, 30 PostgreSQL, 4 draft, 26 Playwright) plus all 54 evaluation cases. Backend requirements are pinned from requirements.in, matching the tested interpreter environment. Held-out regression floor enforces the unchanged 35/40 and 24/29 baseline with no incorrect automatic choices. Reported five unresolved terms remain. Three-run repair and adapter benchmarks are being repeated on this checkout.
+
+## Portfolio documentation
+
+PR #11 417b20b merged as 06a51fa after runs 52145350169, 52145342085 and main 52145586822 passed. Updated README, gallery, verification, API and setup references. Integrated 100k XLSX median 39.86 seconds for parsing, 26.49 seconds for serialization. See [verification](verification.md) for all trials and prior comparisons. Remaining gates are documentation CI, fresh install, Docker smoke checks, remote image verification and the portfolio release. The release notes and Actions history are the final post-merge record.
+
+All repository-relative links checked locally. The gallery contains 44 new browser captures including 11 views in both themes and two viewport sizes. Earlier screenshots remain available for historical documentation.

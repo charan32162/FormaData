@@ -122,3 +122,12 @@ An upload ID proves no ownership. A default user or a browser-supplied owner ID 
 ## ADR-019 · Use explicit migrations and disposable PostgreSQL tests
 
 Alembic gives each schema change a reviewed upgrade path. Startup never silently creates or alters tables. Tests use PostgreSQL so JSONB, timestamp behavior, constraints and transaction rollback match the intended engine. The downgrade test runs only on a fresh generated database. The restart test uses a dedicated container so it cannot interrupt the development service when following the documented setup.
+
+## Portfolio workflow decisions
+
+- Normalize each input format into ordered strings. Parsing into a floating-point table can destroy identifiers and precision before validation. Output JSON uses strings and Excel uses explicit text cells.
+- Inspect workbooks statelessly and re-upload on selection. This trades local I/O for fewer stored copies and an explicit worksheet boundary.
+- Keep business calculations in Python. Optional assistant routing returns one category, so model text cannot directly supply a price, count or action.
+- Revalidate every correction batch. This costs time on large inputs but includes linked currency checks and avoids a second incremental implementation.
+- Keep approval and assistant history tied to the current version. The browser checks liveness when returning to the tab and every 30 seconds while visible. Network failures alone do not establish expiry.
+- Keep UI preferences and mapping templates in browser storage. The PostgreSQL foundation remains separate until there is an authenticated ownership boundary.

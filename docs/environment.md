@@ -1,6 +1,6 @@
 # Local environment
 
-Python 3.12, Node.js 20 or newer, Docker Engine with Compose v2 or newer and PostgreSQL 16 are sufficient. PostgreSQL runs inside Compose. No paid API or cloud database is required. The host-only CSV workflow needs no Docker service.
+Python 3.12, Node.js 20 or newer, Docker Engine with Compose v2 or newer and PostgreSQL 16 are sufficient. PostgreSQL runs inside Compose. No paid API or cloud database is required. The host-only inventory workflow needs no Docker service.
 
 ## Configuration
 

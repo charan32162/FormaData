@@ -20,3 +20,11 @@ Download the cleaned CSV (four parsed records), validation JSON and both quarant
 **Edit exercise.** Return to mapping, unmap MRP and verify the results step is disabled. Confirm the new selection and reprocess. The revised run has four rejected values. Review the newly excluded source column. The old approval cannot be reused.
 
 **Challenge exercise.** Upload [challenge 01](../backend/eval/golden/challenge_01.csv). Product Code should supply SKU and Name should supply the product name. Unit Price and List Price compete, so select one manually. In [challenge 02](../backend/eval/golden/challenge_02.csv), check how exact integers above the JavaScript safe range, mixed units and a clock-dependent date are handled. No provider credentials are needed.
+
+## Supplier demonstration in five minutes
+
+1. Open **New data job** and select [supplier.xlsx](../demo/supplier.xlsx). Switch from Instructions to Inventory and import. Open Upload & profile for types and missing counts. The [flat JSON sample](../demo/supplier.json) contains equivalent data.
+2. Review all five mappings and approve. Inspect the nine rejected cells and four affected rows. Ask the assistant “What should I fix first?” and open repairs.
+3. In row 2 review 4O.50 → 40.50. For this synthetic exercise assume supplier confirmation of Desk lamp, stock 7 and 2026-04-03. Enter them manually. Preview the batch and confirm. One additional row qualifies. Ask “Compare versions”.
+4. Download the current result as CSV, XLSX or JSON. Export the correction report. Restore version 1 under version history and verify that all nine issues return.
+5. Use the [week-by-week guide](templates.md) to save a week 1 template, review reordering in week 2 and choose between changed headers in week 3. A saved template never supplies approval. The [gallery](gallery.md) shows the interface in both themes.

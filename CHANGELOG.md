@@ -2,13 +2,21 @@
 
 Notable project changes are recorded here.
 
-## Unreleased · Phase B1 · PostgreSQL foundation
+## 0.3.0 · Portfolio checkpoint
+
+- Add explicit Excel worksheet selection, flat JSON, safe text exports and shared profiling.
+- Add ranked mapping alternatives, template drift review, reversible repair versions and correction reports.
+- Add version-bound question answering with offline rules and optional consented intent classification.
+- Add responsive themes, keyboard controls and current-session charts.
+- Existing CSV requests remain supported. Intake now caps data at 600,000 cells and cell length at 32,767. Original and corrected downloads require both sessions. See [limits](docs/formats.md).
+
+## Historical · Phase B1 · PostgreSQL foundation
 
 - Add nine metadata tables, a reversible Alembic migration, SQLAlchemy 2 sessions, Psycopg 3 and a trusted internal recording service.
 - Add optional database readiness and a loopback Docker Compose environment. Preserve the Phase A API and temporary CSV workflow.
 - Add PostgreSQL service-container CI and isolated migration, ownership, rollback and restart tests. See [database design](docs/database-design.md).
 
-## Unreleased · Phase A · API 0.2.0
+## Historical · Phase A · API 0.2.0
 
 - Run the complete offline evaluation and Chromium browser checks in CI alongside backend tests and the frontend build.
 - Reject inconsistent row widths across supported delimiters, retain rejected price companions and quote embedded line breaks consistently in CSV exports.

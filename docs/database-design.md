@@ -1,6 +1,6 @@
 # Phase B1 database design
 
-The database answers four questions about a recorded run. Who owned the input? Which version was reviewed? Which rules produced the result? Where is the export reference? The public CSV workflow still uses temporary sessions. Only internal code with a supplied identity can record metadata. This foundation does not enable shared access.
+The database answers four questions about a recorded run. Who owned the input? Which version was reviewed? Which rules produced the result? Where is the export reference? The browser workflow still uses temporary sessions. Only internal code with a supplied identity can record metadata. This foundation does not enable shared access.
 
 ## Entity relationships
 
