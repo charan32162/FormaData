@@ -2,10 +2,18 @@
 
 Baseline main 3cb4d7d verified clean against origin. The clean checkout and CI run [52085593905](https://github.com/charan32162/FormaData/actions/runs/52085593905) established 213 cases, 45/45 golden mappings, 120/120 cells and 35/40 held-out decisions.
 
-## Multi-format work in progress
+## Multi-format integration
 
 Branch feature/formadata-multiformat. Keep CSV compatibility and build one shared profile registration step. Workbook inspection is stateless. Require explicit sheet selection. Reject unsupported structures. Next verify adapters, then assistant, interface, engineering checks, documentation and clean release verification.
 
 ### Format verification
 
 Adapters, exports, workbook selector, Docker inputs, demo files, benchmark and regression coverage completed. See [formats](formats.md). Local verification passed 172 backend, 30 database, 4 draft and 22 Playwright cases (228 total). TypeScript, build and nine golden datasets passed. Held-out decisions remain 35/40. The initial 30-second workbook guard interrupted the 100k trial. Repeating with a bounded 90-second deadline. Next verify Actions and merge.
+
+PR #8 caef7b1 merged as 4e669cc after runs 52090059301, 52090052463 and main 52090287997 passed. Final 100k XLSX parsing median 33.49 s. Assistant branch started. Frozen evaluation cases Git blob 5f703381b2da2ef67bdf9cd934459c5cf1b75721.
+
+## Assistant verification
+
+Read-only assistant router, React panel, docs/ai-assistant.md, tests and frozen CI evaluation added. Distinct component keys fixed stale history after repair. Local suite now 231 (174 backend, 30 database, 4 draft, 23 Playwright). All 54 assistant cases passed including 38 numerical anchors and 3 mocked provider scenarios. Initial label mismatch corrected in evaluator with unchanged fixture. No live provider calls. Next integrate, then work on presentation.
+
+PR #9 initial push passed. Run 52091217995 timed out during Ubuntu index retrieval before Playwright started. Bound installation attempts and retry up to three times with a hard failure if none succeeds. Browser tests remain mandatory.

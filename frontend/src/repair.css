@@ -1,4 +1,4 @@
-.repair-studio {
+:is(.repair-studio,.assistant) {
   background: white;
   border: 1px solid var(--line);
   border-radius: 14px;
@@ -9,37 +9,37 @@
   overflow-wrap: anywhere;
   container-type: inline-size;
 }
-.repair-studio h2 { font-size: 20px; font-weight: 700; letter-spacing: -.5px; }
-.repair-studio fieldset { min-width: 0; }
+:is(.repair-studio,.assistant) h2 { font-size: 20px; font-weight: 700; letter-spacing: -.5px; }
+:is(.repair-studio,.assistant) fieldset { min-width: 0; }
 .rs-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; padding: 12px 0; }
 .rs-bar > :first-child { margin-right: auto; }
 .rs-bar:first-child { padding-top: 0; }
-.repair-studio strong, .repair-studio a { color: var(--accent-dark); font-weight: 650; }
-.repair-studio a { text-decoration: underline; text-underline-offset: 3px; }
-.rs-stats, .rs-filters, .repair-studio article { display: grid; gap: 12px; }
+:is(.repair-studio,.assistant) strong, :is(.repair-studio,.assistant) a { color: var(--accent-dark); font-weight: 650; }
+:is(.repair-studio,.assistant) a { text-decoration: underline; text-underline-offset: 3px; }
+.rs-stats, .rs-filters, :is(.repair-studio,.assistant) article { display: grid; gap: 12px; }
 .rs-stats { grid-template-columns: repeat(4,1fr) 1.6fr; background: #f4f8f9; padding: 16px; border-radius: 10px; color: #50636e; }
 .rs-stats b { display: block; color: var(--ink); font-size: 20px; }
 .rs-stats span:last-child b { color: var(--accent-dark); }
 .rs-filters { grid-template-columns: 1.5fr repeat(3,1fr); margin-top: 18px; }
-.repair-studio :is(button,input,select) { min-width: 0; max-width: 100%; background: white; border: 1px solid #cdd9dc; border-radius: 7px; padding: 8px 11px; }
-.repair-studio input { width: 100%; }
-.repair-studio button { font-weight: 600; color: var(--accent-dark); }
-.repair-studio button:hover:enabled { background: var(--mint); color: var(--accent-dark); }
-.repair-studio .rs-primary { background: var(--accent-dark); color: white; }
-.repair-studio :focus-visible { outline: 3px solid #268778; outline-offset: 2px; }
-.repair-studio article { grid-template-columns: 1fr 1.2fr 1fr; border-top: 1px solid var(--line); padding: 16px 0; gap: 24px; }
-.repair-studio article > div { min-width: 0; display: flex; align-items: flex-start; flex-direction: column; gap: 6px; }
-.repair-studio code { background: #fff1da; padding: 2px 5px; border-radius: 4px; color: #8a4800; white-space: pre-wrap; }
-.repair-studio small { font-size: 12px; color: #50636e; }
-.repair-studio [role=alert] { color: #a53118; }
+:is(.repair-studio,.assistant) :is(button,input,select) { min-width: 0; max-width: 100%; background: white; border: 1px solid #cdd9dc; border-radius: 7px; padding: 8px 11px; }
+:is(.repair-studio,.assistant) input { width: 100%; }
+:is(.repair-studio,.assistant) button { font-weight: 600; color: var(--accent-dark); }
+:is(.repair-studio,.assistant) button:hover:enabled { background: var(--mint); color: var(--accent-dark); }
+:is(.repair-studio,.assistant) .rs-primary { background: var(--accent-dark); color: white; }
+:is(.repair-studio,.assistant) :focus-visible { outline: 3px solid #268778; outline-offset: 2px; }
+:is(.repair-studio,.assistant) article { grid-template-columns: 1fr 1.2fr 1fr; border-top: 1px solid var(--line); padding: 16px 0; gap: 24px; }
+:is(.repair-studio,.assistant) article > div { min-width: 0; display: flex; align-items: flex-start; flex-direction: column; gap: 6px; }
+:is(.repair-studio,.assistant) code { background: #fff1da; padding: 2px 5px; border-radius: 4px; color: #8a4800; white-space: pre-wrap; }
+:is(.repair-studio,.assistant) small { font-size: 12px; color: #50636e; }
+:is(.repair-studio,.assistant) [role=alert] { color: #a53118; }
 .rs-impact { color: #214942; background: var(--mint); padding: 14px; border-radius: 9px; margin-bottom: 14px; max-height: 285px; overflow: auto; }
-.repair-studio summary { font-weight: 600; cursor: pointer; padding: 12px 0; border-block: 1px solid var(--line); }
+:is(.repair-studio,.assistant) summary { font-weight: 600; cursor: pointer; padding: 12px 0; border-block: 1px solid var(--line); }
 @container (max-width: 660px) {
   .rs-stats, .rs-filters { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .rs-stats span:last-child { grid-column: span 2; }
-  .repair-studio article { grid-template-columns: minmax(0,1fr); gap: 10px; }
-  .repair-studio :is(button,input,select) { min-height: 44px; }
-  .repair-studio input { font-size: 16px; }
+  :is(.repair-studio,.assistant) article { grid-template-columns: minmax(0,1fr); gap: 10px; }
+  :is(.repair-studio,.assistant) :is(button,input,select) { min-height: 44px; }
+  :is(.repair-studio,.assistant) input { font-size: 16px; }
   .rs-filters input { grid-column: span 2; }
   .rs-filters select:last-child { grid-column: span 2; }
 }

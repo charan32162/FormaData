@@ -1,0 +1,24 @@
+import {test,expect} from "@playwright/test";
+test("offline assistant is read-only and answers reset on publication",async({page})=>{
+  await page.goto("/");
+  await page.getByText("New data job").click();
+  await page.locator('input[type=file]').setInputFiles("../demo/supplier.json");
+  await page.getByRole("checkbox").check();
+  await page.getByRole("button",{name:"Approve & clean"}).click();
+  const panel=page.locator(".assistant");
+  await panel.locator("summary").click();
+  await panel.getByLabel("Quality question").fill("Invalid prices?");
+  await panel.getByLabel("Quality question").press("Enter");
+  await expect(panel.getByText("Rejected prices · 4")).toBeVisible();
+  await panel.getByText("Open repairs").click();
+  await page.getByRole("button",{name:"Use 40.50"}).click();
+  await page.getByText("Preview impact").click();
+  page.once("dialog",d=>d.accept());
+  await page.getByText("Apply corrections").click();
+  await expect(panel.getByText("Rejected prices · 4")).toHaveCount(0);
+  await panel.locator("summary").click();
+  await panel.getByText("Compare versions").click();
+  await expect(panel.getByText("Resolved issues · 1")).toBeVisible();
+  await panel.getByText("Clear conversation").click();
+  await expect(panel.getByText("Resolved issues · 1")).toHaveCount(0);
+});

@@ -29,6 +29,10 @@ jobs:
       - name: Verify all offline golden fixtures
         run: python backend/eval/run_eval.py --provider mock --suite all
 
+      - name: Check frozen assistant evidence and mocked provider fallback
+        run: python backend/eval/assistant_eval.py
+        env:
+          PYTHONPATH: backend
       - name: Report held-out mapping outcomes
         run: python backend/eval/compare_mapping.py
         env:
@@ -73,7 +77,16 @@ jobs:
       - run: python -m pip install -r ../backend/requirements.txt
       - run: npm ci
       - name: Install the locked Playwright Chromium revision and OS dependencies
-        run: npx --no-install playwright install --with-deps chromium
+        run: |
+          # A stalled Ubuntu mirror must not consume the whole browser job.
+          for attempt in 1 2 3; do
+            if timeout --kill-after=15s 180s npx --no-install playwright install --with-deps chromium; then
+              exit 0
+            fi
+            echo "Browser installation attempt $attempt failed"
+            sleep 5
+          done
+          exit 1
       - run: npm run test:e2e
 
   postgres:
